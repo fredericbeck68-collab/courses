@@ -172,6 +172,27 @@ details p{line-height:1.45}
 .fleche{width:38px;height:36px;border-radius:10px;border:0;background:var(--fond);font-size:17px}
 .fleche:disabled{opacity:.3}
 
+/* Dépenses */
+.chips{display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;padding-bottom:2px}
+.chip{flex:none;border:1px solid var(--ligne);background:var(--fond);border-radius:99px;padding:6px 12px;font-size:13px;text-transform:capitalize}
+.chip.actif{background:var(--accent);border-color:var(--accent);color:#fff}
+.dep-haut{display:flex;align-items:center;gap:14px}
+.donut{width:140px;height:140px;flex:none}
+.d-total{font-size:20px;font-weight:750;fill:var(--texte)}
+.d-sous{font-size:10px;fill:var(--doux)}
+.legende{list-style:none;margin:0;padding:0;flex:1;font-size:13px;display:grid;gap:5px}
+.legende li{display:flex;align-items:center;gap:7px}
+.legende i{width:10px;height:10px;border-radius:3px;flex:none}
+.legende b{margin-left:auto}
+.constat{font-size:14px;line-height:1.45;margin:12px 0 4px}
+.sous-titre{margin:16px 0 6px;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--doux)}
+.barres{display:flex;align-items:flex-end;gap:8px;height:130px;padding:0 2px}
+.barres .b{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--doux)}
+.barres .b i{width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.barres .b.actif i{background:var(--accent)}
+.barres em{font-style:normal;text-transform:capitalize}
+.candidat{background:var(--accent-doux);color:var(--accent)}
+
 /* Toast */
 .toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:30;max-width:520px;margin:0 auto;
   display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#1d241f;color:#fff;font-size:14.5px;
@@ -243,13 +264,14 @@ const CONFIG = {
     appId: "1:163363815101:web:e02977002af4c4d84681d4"
   },
   foyer: "maison",
+  serveur: "https://courses-mcp.frederic-beck68.workers.dev", // notifications
   membres: {
     "frederic.beck68@gmail.com": "Fred",
     "chailletjustine@gmail.com": "Justine"
   }
 };
 const FIREBASE_VERSION = "10.12.2";
-const VERSION_APPLI = "4";
+const VERSION_APPLI = "5";
 const DEMO = !CONFIG.firebase.apiKey || CONFIG.firebase.apiKey === "A_REMPLIR";
 
 /* ---------- Rayons et devinette du rayon ---------- */
@@ -272,10 +294,10 @@ const MOTS = {
   "poissonnerie": ["saumon","cabillaud","crevette","poisson","truite","colin","moule","dorade","merlu","lieu","thon frais","pave de saumon"],
   "frais": ["oeuf","oeufs","houmous","yaourt","creme","lait","beurre","fromage","tofu","jambon","pate feuilletee","pate brisee","pate a pizza","gnocchi","knack","tarama"],
   "boulangerie": ["pain","baguette","brioche","tortilla","tortillas","wrap","wraps","pain burger","pains burger","croissant"],
-  "surgeles": ["surgele","surgeles","glace","frites","petits pois surgeles"],
-  "boissons": ["eau","jus","soda","biere","vin","cafe","the","sirop","limonade","cola"],
-  "maison": ["papier toilette","essuie-tout","sopalin","lessive","liquide vaisselle","eponge","savon","shampoing","gel douche","dentifrice","sac poubelle","sacs poubelle","mouchoir","deodorant","coton","pastille lave-vaisselle"],
-  "epicerie": ["riz","pates","spaghetti","spaghettis","tagliatelle","penne","semoule","farine","sucre","sel","poivre","huile","vinaigre","conserve","coulis","sauce","curry","epice","epices","bouillon","lait de coco","pois chiche","pois chiches","lentille","lentilles","thon","cereale","cereales","biscuit","chocolat","confiture","miel","moutarde","ketchup","mayonnaise","olive","olives","quinoa","boulgour","levure","maizena","concentre de tomate","puree"]
+  "surgeles": ["picard","surgele","surgeles","glace","frites","petits pois surgeles"],
+  "boissons": ["eau","jus","soda","biere","vin","cafe","the","sirop","limonade","cola","volvic","evian","vittel","cristaline","perrier","badoit","contrex","hepar","san pellegrino","coca","orangina","oasis","ice tea","schweppes","tropicana","nespresso","capsules"],
+  "maison": ["lotus","ariel","skip","mir","paic","colgate","signal","dove","nivea","papier toilette","essuie-tout","sopalin","lessive","liquide vaisselle","eponge","savon","shampoing","gel douche","dentifrice","sac poubelle","sacs poubelle","mouchoir","deodorant","coton","pastille lave-vaisselle"],
+  "epicerie": ["nutella","panzani","barilla","lustucru","bonduelle","maille","amora","heinz","knorr","maggi","ricore","riz","pates","spaghetti","spaghettis","tagliatelle","penne","semoule","farine","sucre","sel","poivre","huile","vinaigre","conserve","coulis","sauce","curry","epice","epices","bouillon","lait de coco","pois chiche","pois chiches","lentille","lentilles","thon","cereale","cereales","biscuit","chocolat","confiture","miel","moutarde","ketchup","mayonnaise","olive","olives","quinoa","boulgour","levure","maizena","concentre de tomate","puree"]
 };
 const norm = s => String(s || "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[̀-ͯ]/g, "");
 const echapRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -318,7 +340,7 @@ function statutLactose(p) {
   return "inconnu";
 }
 async function chercherProduit(code) {
-  const champs = "code,product_name,product_name_fr,generic_name_fr,brands,quantity,image_front_small_url,allergens_tags,traces_tags,labels_tags,ingredients_text_fr,ingredients_text,nutriscore_grade,categories_tags";
+  const champs = "code,product_name,product_name_fr,generic_name_fr,brands,quantity,product_quantity,product_quantity_unit,image_front_small_url,allergens_tags,traces_tags,labels_tags,ingredients_text_fr,ingredients_text,nutriscore_grade,categories_tags";
   const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${champs}`);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error("Open Food Facts " + r.status);
@@ -377,6 +399,8 @@ function stockageDemo() {
     async oublierHabituel(id) { delete habituels[id]; ecrire(KH, habituels); abH.forEach(cb => cb(listeH())); },
     abonnerReglages(cb) { abR.add(cb); cb({ ...reglages }); return () => abR.delete(cb); },
     async enregistrerReglages(p) { reglages = { ...reglages, ...p }; ecrire(KR, reglages); abR.forEach(cb => cb({ ...reglages })); },
+    async enregistrerAbonnement() { throw new Error("Notifications indisponibles en mode démo"); },
+    async supprimerAbonnement() {},
     reinitialiser() { try { [KA, KP, KI, KPX, KH, KR].forEach(k => localStorage.removeItem(k)); } catch {} location.reload(); },
   };
 }
@@ -431,6 +455,8 @@ async function stockageFirebase() {
     oublierHabituel: id => fs.deleteDoc(fs.doc(col("habituels"), id)),
     abonnerReglages: cb => fs.onSnapshot(fs.doc(col("reglages"), "general"), s => cb(s.exists() ? s.data() : {}), e => console.warn(e)),
     enregistrerReglages: p => fs.setDoc(fs.doc(col("reglages"), "general"), p, { merge: true }),
+    enregistrerAbonnement: (id, d) => fs.setDoc(fs.doc(col("abonnements"), id), d),
+    supprimerAbonnement: id => fs.deleteDoc(fs.doc(col("abonnements"), id)),
   };
 }
 
@@ -461,6 +487,7 @@ const moi = () => utilisateur?.demo ? "Fred" : (CONFIG.membres[utilisateur?.emai
 const magasinCourant = () => String(reglages.magasin || "").trim();
 const dateCourte = t => t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 
+const nomRayon = id => (RAYONS.find(r => r.id === id) || RAYONS[RAYONS.length - 1]).nom;
 /* Ordre des rayons : celui choisi dans les réglages, complété par les rayons manquants. */
 function rayonsOrdonnes() {
   const ordre = (reglages.ordreRayons || []).filter(id => IDS_RAYONS.has(id));
@@ -486,7 +513,7 @@ const historiquePrix = a => (a.codeBarre && indexDesPrix.get("c:" + a.codeBarre)
 const dernierPrix = a => historiquePrix(a)[0]?.prix ?? null;
 function noterPrix(a, prix) {
   return stockage.ajouterPrix({
-    nom: a.nom, nomCle: slugNom(a.nom), codeBarre: a.codeBarre || null, prix, qte: a.qte || "",
+    nom: a.nom, nomCle: slugNom(a.nom), codeBarre: a.codeBarre || null, prix, qte: a.qte || "", rayon: IDS_RAYONS.has(a.rayon) ? a.rayon : devinerRayon(a.nom),
     magasin: magasinCourant(), date: Date.now(), source: "appli", par: moi(),
   });
 }
@@ -628,6 +655,7 @@ $("#contenu").addEventListener("click", async e => {
   const a = articles.find(x => x.id === li.dataset.id); if (!a) return;
   if (act === "cocher") {
     stockage.modifier(a.id, a.coche ? { coche: false } : { coche: true, cocheLe: Date.now(), cochePar: moi() }).catch(erreurAction);
+    if (!a.coche && typeof a.prix !== "number") toast(`${a.nom} dans le caddie`, { libelle: "Prix", fn: () => demanderPrix(a) });
   } else if (act === "modifier") ouvrirEdition(a);
 });
 
@@ -767,8 +795,11 @@ async function traiterCode(code) {
   const present = articles.find(a => a.codeBarre === code && !a.coche);
   if (present) {
     fermerFeuille();
-    stockage.modifier(present.id, { coche: true, cocheLe: Date.now(), cochePar: moi() }).catch(erreurAction);
-    toast(`${present.nom} : dans le caddie ✓`);
+    const patch = { coche: true, cocheLe: Date.now(), cochePar: moi() };
+    if (!present.qte) { const memo = await stockage.lireProduit(code).catch(() => null); if (memo?.quantite) patch.qte = memo.quantite; }
+    stockage.modifier(present.id, patch).catch(erreurAction);
+    if (typeof present.prix === "number") toast(`${present.nom} : dans le caddie ✓`);
+    else toast(`${present.nom} : dans le caddie ✓`, { libelle: "Prix", fn: () => demanderPrix({ ...present, ...patch }) });
     return;
   }
   const jeton = ouvrirFeuille(`${enteteFeuille("Produit")}<div class="chargement">Recherche du produit…</div>`);
@@ -780,6 +811,12 @@ async function traiterCode(code) {
   afficherProduit(code, p, memo, horsLigne);
 }
 
+/* Quantité de l'emballage lue sur Open Food Facts : « 400 g », « 1 L », « 6 œufs »… */
+function quantiteProduit(p, memo) {
+  let q = String(p?.quantity || memo?.quantite || "").trim();
+  if (!q && p?.product_quantity) q = `${p.product_quantity} ${p.product_quantity_unit || "g"}`;
+  return q.replace(/\s+/g, " ").replace(/\b(\d+)\s*(G|GR|KG|L|CL|ML)\b/gi, (m, n, u) => `${n} ${u.toLowerCase() === "gr" ? "g" : u.toLowerCase() === "l" ? "L" : u.toLowerCase()}`).slice(0, 30);
+}
 function afficherProduit(code, p, memo, horsLigne) {
   const lact = p ? statutLactose(p) : (memo?.lactose || "inconnu");
   const nom = majuscule((p && (p.product_name_fr || p.product_name || p.generic_name_fr)) || memo?.nom || "");
@@ -791,6 +828,12 @@ function afficherProduit(code, p, memo, horsLigne) {
   const rayon = memo?.rayon || devinerRayon(nom, p?.categories_tags);
   const inconnu = !p && !memo;
   const dernierConnu = dernierPrix({ nom, codeBarre: code }) ?? memo?.dernierPrix ?? null;
+  // Articles de la liste (non cochés, sans code-barres) qui ressemblent au produit scanné.
+  const motsProduit = new Set(norm(`${nom} ${p?.generic_name_fr || ""}`).split(/[^a-z0-9]+/).map(m => m.replace(/[sx]$/, "")));
+  const candidats = articles.filter(a => !a.coche && !a.codeBarre).filter(a => {
+    const mots = norm(a.nom).split(/[^a-z0-9]+/).filter(m => m.length >= 3).map(m => m.replace(/[sx]$/, ""));
+    return mots.length && mots.every(m => motsProduit.has(m));
+  }).slice(0, 3);
   const message = inconnu ? (horsLigne ? "Open Food Facts ne répond pas. Donne un nom au produit pour l'ajouter quand même." : "Produit absent d'Open Food Facts. Donne-lui un nom : il sera reconnu au prochain scan.") : "";
   ouvrirFeuille(`${enteteFeuille(inconnu ? "Produit inconnu" : "Produit")}
     <div class="produit">
@@ -804,10 +847,11 @@ function afficherProduit(code, p, memo, horsLigne) {
     <form id="form-produit">
       <div class="deux">
         <label class="champ">Nom sur la liste<input name="nom" value="${esc(nom)}" required></label>
-        <label class="champ">Quantité<input name="qte" placeholder="ex. x2"></label>
+        <label class="champ">Quantité<input name="qte" value="${esc(quantiteProduit(p, memo))}" placeholder="ex. x2"></label>
       </div>
       <label class="champ">Prix en rayon (€, facultatif)<input name="prix" inputmode="decimal" placeholder="${dernierConnu !== null ? "dernier : " + String(dernierConnu).replace(".", ",") : "ex. 2,49"}"></label>
       ${lignesHistorique({ nom, codeBarre: code }, 3)}
+      ${candidats.length ? `<p class="aide">C'est un article de la liste ? Touche-le pour le cocher (avec quantité et prix) :</p><div class="pile">${candidats.map(a => `<button class="btn plein candidat" name="mode" value="cocher:${esc(a.id)}">✓ ${esc(a.nom)}${a.qte ? ` (${esc(a.qte)})` : ""}</button>`).join("")}</div><p class="aide">Sinon :</p>` : ""}
       <div class="pile">
         <button class="btn primaire plein" name="mode" value="liste">Ajouter à la liste</button>
         <button class="btn plein" name="mode" value="caddie">Ajouter, déjà dans le caddie</button>
@@ -820,6 +864,24 @@ function afficherProduit(code, p, memo, horsLigne) {
     e.preventDefault();
     const mode = e.submitter?.value || "liste";
     const f = new FormData(e.target);
+    if (mode.startsWith("cocher:")) {
+      // Le produit scanné correspond à un article de la liste : on le coche et on lui associe le code-barres.
+      const a = articles.find(x => x.id === mode.slice(7)); if (!a) return;
+      // Quantité : « x2 » sur la liste + « 400 ml » sur l'emballage → « 2 × 400 ml ».
+      const auto = quantiteProduit(p, memo), saisie = String(f.get("qte") || "").trim();
+      const nb = (a.qte || "").match(/^x?\s*(\d+)\s*x?$/i);
+      const qte = saisie && saisie === auto && a.qte ? (nb ? (nb[1] === "1" ? auto : `${nb[1]} × ${auto}`) : a.qte) : (saisie || a.qte || "");
+      const prix = lirePrix(f.get("prix"));
+      const patch = { coche: true, cocheLe: Date.now(), cochePar: moi(), codeBarre: code, lactose: lact, qte, ...(image ? { image } : {}), ...(prix ? { prix } : {}) };
+      fermerFeuille();
+      try {
+        await stockage.modifier(a.id, patch);
+        if (prix) await noterPrix({ ...a, ...patch }, prix);
+        await stockage.enregistrerProduit(code, { nom: a.nom, marque, image, lactose: lact, rayon: a.rayon, quantite: qte });
+        toast(`${a.nom} : dans le caddie ✓`);
+      } catch (err) { erreurAction(err); }
+      return;
+    }
     const n = majuscule(String(f.get("nom")).trim()); if (!n) return;
     const r = memo?.rayon || devinerRayon(n, p?.categories_tags);
     const article = { nom: n, qte: String(f.get("qte") || "").trim(), rayon: r, coche: mode === "caddie", creeLe: Date.now(), ajoutePar: moi(), codeBarre: code, lactose: lact };
@@ -831,7 +893,7 @@ function afficherProduit(code, p, memo, horsLigne) {
     try {
       await stockage.ajouter(article);
       if (prix) await noterPrix(article, prix);
-      await stockage.enregistrerProduit(code, { nom: n, marque, image, lactose: lact, rayon: r });
+      await stockage.enregistrerProduit(code, { nom: n, marque, image, lactose: lact, rayon: r, quantite: article.qte });
       toast(mode === "caddie" ? `${n} : dans le caddie ✓` : `${n} ajouté`);
     } catch (err) { erreurAction(err); }
   });
@@ -928,19 +990,144 @@ function ouvrirReglages() {
   });
 }
 
+/* ---------- Dépenses ---------- */
+const COULEURS_RAYONS = { "fruits-legumes": "#3f9d5a", "boucherie": "#c8553d", "poissonnerie": "#3a7ca5", "frais": "#e0a526", "boulangerie": "#b07a4a", "epicerie": "#8a6fb0", "surgeles": "#5bb5c9", "boissons": "#2f6fd6", "maison": "#9a9a9a", "autre": "#6b7a6e" };
+const moisDe = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const moisCourt = m => { const [a, n] = m.split("-").map(Number); return new Date(a, n - 1, 1).toLocaleDateString("fr-FR", { month: "short" }); };
+const nomMois = m => { const [a, n] = m.split("-").map(Number); return new Date(a, n - 1, 1).toLocaleDateString("fr-FR", { month: "long", year: "numeric" }); };
+/* Un produit acheté le même jour ne compte qu'une fois (le ticket prime sur la saisie en rayon). */
+function depenses() {
+  const m = new Map();
+  for (const p of prixListe) {
+    if (typeof p.prix !== "number" || !p.date) continue;
+    const k = (p.codeBarre ? "c:" + p.codeBarre : "n:" + (p.nomCle || slugNom(p.nom))) + "|" + new Date(p.date).toDateString();
+    const ex = m.get(k);
+    if (!ex || (p.source === "ticket" && ex.source !== "ticket")) m.set(k, p);
+  }
+  return [...m.values()].map(p => ({ ...p, rayon: IDS_RAYONS.has(p.rayon) ? p.rayon : devinerRayon(p.nom) }));
+}
+function camembert(parts, total) {
+  // Anneau SVG : un arc par rayon.
+  const r = 52, c = 2 * Math.PI * r;
+  let decal = 0;
+  const arcs = parts.map(([id, v]) => {
+    const l = v / total * c;
+    const s = `<circle r="${r}" cx="70" cy="70" fill="none" stroke="${COULEURS_RAYONS[id]}" stroke-width="22" stroke-dasharray="${l} ${c - l}" stroke-dashoffset="${-decal}" transform="rotate(-90 70 70)"/>`;
+    decal += l; return s;
+  }).join("");
+  return `<svg viewBox="0 0 140 140" class="donut" role="img" aria-label="Répartition par rayon">${arcs}<text x="70" y="66" text-anchor="middle" class="d-total">${Math.round(total)} €</text><text x="70" y="84" text-anchor="middle" class="d-sous">ce mois</text></svg>`;
+}
+function ouvrirDepenses(moisChoisi) {
+  const achats = depenses();
+  if (!achats.length) {
+    ouvrirFeuille(`${enteteFeuille("Dépenses")}<p class="aide">Rien pour l'instant. Les dépenses se remplissent avec les prix : envoie la photo de ton ticket à Claude (« mets les prix »), ou saisis le prix en cochant un article.</p>`);
+    return;
+  }
+  const lesMois = [...new Set(achats.map(p => moisDe(p.date)))].sort().reverse();
+  const mois = lesMois.includes(moisChoisi) ? moisChoisi : lesMois[0];
+  const duMois = achats.filter(p => moisDe(p.date) === mois);
+  const total = duMois.reduce((s, p) => s + p.prix, 0);
+  const somme = cle => { const m = new Map(); for (const p of duMois) { const k = cle(p); m.set(k, (m.get(k) || 0) + p.prix); } return [...m].sort((a, b) => b[1] - a[1]); };
+  const parRayon = somme(p => p.rayon), parProduit = somme(p => p.nom).slice(0, 6), parMagasin = somme(p => p.magasin || "Magasin ?");
+  // Évolution sur les 6 derniers mois
+  const six = lesMois.slice(0, 6).reverse();
+  const totaux = six.map(m => achats.filter(p => moisDe(p.date) === m).reduce((s, p) => s + p.prix, 0));
+  const max = Math.max(...totaux, 1);
+  const iPrec = lesMois.indexOf(mois) + 1;
+  const prec = lesMois[iPrec] ? achats.filter(p => moisDe(p.date) === lesMois[iPrec]).reduce((s, p) => s + p.prix, 0) : null;
+  const gros = parRayon[0];
+  ouvrirFeuille(`${enteteFeuille("Dépenses")}
+    <div class="chips">${lesMois.slice(0, 6).map(m => `<button class="chip${m === mois ? " actif" : ""}" data-mois="${m}">${nomMois(m)}</button>`).join("")}</div>
+    <div class="dep-haut">${camembert(parRayon, total)}
+      <ul class="legende">${parRayon.map(([id, v]) => `<li><i style="background:${COULEURS_RAYONS[id]}"></i>${esc(nomRayon(id))}<b>${Math.round(v / total * 100)} %</b></li>`).join("")}</ul></div>
+    <p class="constat">Plus gros poste : <b>${esc(nomRayon(gros[0]))}</b>, ${euros(gros[1])} (${Math.round(gros[1] / total * 100)} %).${prec !== null ? ` ${total >= prec ? "Hausse" : "Baisse"} de ${euros(Math.abs(total - prec))} par rapport au mois précédent.` : ""}</p>
+    ${six.length > 1 ? `<h4 class="sous-titre">Par mois</h4><div class="barres">${six.map((m, i) => `<div class="b${m === mois ? " actif" : ""}"><span>${Math.round(totaux[i])} €</span><i style="height:${Math.max(4, totaux[i] / max * 90)}px"></i><em>${moisCourt(m)}</em></div>`).join("")}</div>` : ""}
+    <h4 class="sous-titre">Ce qui coûte le plus</h4>
+    <ul class="prix-liste">${parProduit.map(([n, v]) => `<li class="ligne-prix"><div><b>${esc(n)}</b></div><strong>${euros(v)}</strong></li>`).join("")}</ul>
+    ${parMagasin.length > 1 ? `<h4 class="sous-titre">Par magasin</h4><ul class="prix-liste">${parMagasin.map(([n, v]) => `<li class="ligne-prix"><div><b>${esc(n)}</b></div><strong>${euros(v)}</strong></li>`).join("")}</ul>` : ""}
+    <p class="source">${duMois.length} achats chiffrés en ${nomMois(mois)} · seuls les articles dont le prix est connu sont comptés</p>`);
+  document.querySelectorAll(".chip[data-mois]").forEach(b => b.addEventListener("click", () => ouvrirDepenses(b.dataset.mois)));
+}
+
+/* ---------- Notifications ---------- */
+const enApp = () => window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+const octetsB64u = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; return Uint8Array.from(atob(s), c => c.charCodeAt(0)); };
+async function idAbonnement(endpoint) {
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(endpoint)));
+  return [...h.slice(0, 12)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function abonnementActuel() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+  const reg = await navigator.serviceWorker.getRegistration();
+  return reg ? reg.pushManager.getSubscription() : null;
+}
+async function activerNotifications() {
+  if (DEMO) { toast("Indisponible en mode démo."); return; }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    toast(enApp() ? "Ton iPhone doit être en iOS 16.4 ou plus." : "Ouvre l'appli depuis son icône sur l'écran d'accueil pour activer les notifications.");
+    return;
+  }
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { toast("Notifications refusées. Réactive-les dans Réglages › Notifications › Courses."); return; }
+    const reg = await navigator.serviceWorker.ready;
+    const r = await fetch(CONFIG.serveur + "/push/cle-publique");
+    const { cle } = await r.json();
+    if (!cle) throw new Error("clé serveur indisponible");
+    let abo = await reg.pushManager.getSubscription();
+    if (abo) { try { await abo.unsubscribe(); } catch {} }
+    abo = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octetsB64u(cle) });
+    const j = abo.toJSON();
+    await stockage.enregistrerAbonnement(await idAbonnement(j.endpoint), {
+      endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, membre: moi(), vuJusqua: Date.now(), cree: Date.now(),
+    });
+    toast("Notifications activées ✓");
+  } catch (e) { console.error(e); toast("Activation impossible : " + (e.message || e)); }
+}
+async function desactiverNotifications() {
+  try {
+    const abo = await abonnementActuel();
+    if (abo) { await stockage.supprimerAbonnement(await idAbonnement(abo.endpoint)); await abo.unsubscribe(); }
+    toast("Notifications désactivées");
+  } catch (e) { erreurAction(e); }
+}
+
+/* ---------- Prix rapide en cochant ---------- */
+function demanderPrix(a) {
+  ouvrirFeuille(`${enteteFeuille(a.nom)}
+    <form id="form-prix-rapide">
+      <label class="champ">Prix payé (€)<input name="prix" inputmode="decimal" autocomplete="off" placeholder="${dernierPrix(a) !== null ? "dernier : " + String(dernierPrix(a)).replace(".", ",") : "ex. 2,49"}"></label>
+      <button class="btn primaire plein">Enregistrer</button>
+    </form>`);
+  setTimeout(() => $("#form-prix-rapide [name=prix]")?.focus(), 280);
+  $("#form-prix-rapide").addEventListener("submit", async e => {
+    e.preventDefault();
+    const prix = lirePrix(new FormData(e.target).get("prix"));
+    if (!prix) return;
+    fermerFeuille();
+    try { await stockage.modifier(a.id, { prix }); await noterPrix(a, prix); toast(`${a.nom} : ${euros(prix)}`); }
+    catch (err) { erreurAction(err); }
+  });
+}
+
 /* ---------- Menu ---------- */
-$("#btn-profil").addEventListener("click", () => {
+$("#btn-profil").addEventListener("click", async () => {
+  const notifActives = !DEMO && !!(await abonnementActuel().catch(() => null)) && window.Notification?.permission === "granted";
   ouvrirFeuille(`${enteteFeuille(DEMO ? "Mode démo" : moi())}
     <p class="aide">${DEMO ? "Les données restent sur cet appareil. Une fois Firebase configuré, la liste sera partagée en temps réel." : "Connecté avec " + esc(utilisateur?.email || "")}</p>
     <div class="pile">
       <button class="btn plein" id="m-habituels">Habituels</button>
+      <button class="btn plein" id="m-depenses">Dépenses</button>
       <button class="btn plein" id="m-prix">Prix connus</button>
       <button class="btn plein" id="m-reglages">Magasin & ordre des rayons</button>
+      <button class="btn plein" id="m-notif">${notifActives ? "Désactiver les notifications" : "Activer les notifications"}</button>
       ${DEMO ? `<button class="btn danger plein" id="btn-reset">Effacer les données de démo</button>` : `<button class="btn plein" id="btn-deco">Se déconnecter</button>`}
     </div>
     <p class="source">Infos produits : Open Food Facts (base collaborative). En cas de doute, l'étiquette fait foi. · version ${VERSION_APPLI}</p>`);
   $("#m-habituels").addEventListener("click", ouvrirHabituels);
   $("#m-prix").addEventListener("click", ouvrirPrix);
+  $("#m-depenses").addEventListener("click", () => ouvrirDepenses());
+  $("#m-notif").addEventListener("click", () => { fermerFeuille(); notifActives ? desactiverNotifications() : activerNotifications(); });
   $("#m-reglages").addEventListener("click", ouvrirReglages);
   $("#btn-reset")?.addEventListener("click", () => stockage.reinitialiser());
   $("#btn-deco")?.addEventListener("click", () => { fermerFeuille(); stockage.auth.deconnexion(); });

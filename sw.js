@@ -1,6 +1,6 @@
 // Service worker : garde l'appli disponible hors connexion (magasin sans réseau).
 // Pense à changer le numéro de version quand tu modifies index.html.
-const CACHE = "courses-v4";
+const CACHE = "courses-v5";
 const COQUILLE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -35,4 +35,20 @@ self.addEventListener("fetch", e => {
       }))
     );
   }
+});
+
+// Notifications : affichage et ouverture de l'appli au toucher.
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { texte: e.data ? e.data.text() : "" }; }
+  e.waitUntil(self.registration.showNotification(d.titre || "Courses", {
+    body: d.texte || "La liste a été modifiée.", icon: "icon-192.png", badge: "icon-192.png", tag: "courses", renotify: true,
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(l => {
+    for (const c of l) if ("focus" in c) return c.focus();
+    return self.clients.openWindow("./");
+  }));
 });
