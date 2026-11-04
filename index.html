@@ -149,6 +149,29 @@ details p{line-height:1.45}
 .connexion p{color:var(--doux);margin:0 0 20px}
 .erreur{color:var(--danger);font-size:14px;min-height:20px;margin:4px 0 8px}
 
+/* Infos courses, estimation, historique, réglages */
+.infos-courses{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;font-size:13.5px;color:var(--doux)}
+.infos-courses b{color:var(--texte)}
+.lien{border:0;background:transparent;color:var(--accent);font-weight:650;padding:0;font-size:13.5px}
+.estime{color:var(--doux);font-style:italic}
+.histo{margin:0 0 12px;padding:10px 12px;border-radius:12px;background:var(--fond);font-size:13.5px;color:var(--doux)}
+.histo p{margin:0 0 6px}
+.histo ul{margin:0;padding-left:18px;line-height:1.6}
+.histo b{color:var(--texte)}
+.ajout-h{font-size:20px;line-height:1;color:var(--accent);border-color:var(--accent)}
+.recherche{width:100%;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--ligne);background:var(--fond);outline:none;margin-bottom:10px}
+.prix-liste{list-style:none;margin:0;padding:0}
+.ligne-prix{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--ligne)}
+.ligne-prix div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.ligne-prix span{font-size:12.5px;color:var(--doux)}
+.ligne-prix strong{flex:none;font-size:16px}
+.ordre{list-style:none;margin:0 0 12px;padding:0;border:1px solid var(--ligne);border-radius:12px;overflow:hidden}
+.ordre li{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;background:var(--carte)}
+.ordre li + li{border-top:1px solid var(--ligne)}
+.ordre span{flex:1}
+.fleche{width:38px;height:36px;border-radius:10px;border:0;background:var(--fond);font-size:17px}
+.fleche:disabled{opacity:.3}
+
 /* Toast */
 .toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:30;max-width:520px;margin:0 auto;
   display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#1d241f;color:#fff;font-size:14.5px;
@@ -184,9 +207,12 @@ details p{line-height:1.45}
 
 <div class="ajout" id="barre-ajout" hidden>
   <form id="form-ajout" autocomplete="off">
-    <input id="saisie" placeholder="Ajouter… (ex. 6 œufs, riz)" enterkeyhint="done" aria-label="Ajouter un article">
+    <input id="saisie" placeholder="Ajouter un article…" enterkeyhint="done" aria-label="Ajouter un article">
     <button type="submit" class="rond r-ajout" aria-label="Ajouter">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button type="button" class="rond r-ajout" id="btn-habituels" aria-label="Habituels">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>
     </button>
     <button type="button" class="rond r-scan" id="btn-scan" aria-label="Scanner un code-barres">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 8v8M11 8v8M14 8v8M17 8v8" stroke-width="1.6"/></svg>
@@ -223,7 +249,7 @@ const CONFIG = {
   }
 };
 const FIREBASE_VERSION = "10.12.2";
-const VERSION_APPLI = "3";
+const VERSION_APPLI = "4";
 const DEMO = !CONFIG.firebase.apiKey || CONFIG.firebase.apiKey === "A_REMPLIR";
 
 /* ---------- Rayons et devinette du rayon ---------- */
@@ -253,6 +279,7 @@ const MOTS = {
 };
 const norm = s => String(s || "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[̀-ͯ]/g, "");
 const echapRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function slugNom(nom) { return norm(nom).replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 100) || "sans-nom"; }
 const MOTS_RE = Object.entries(MOTS).flatMap(([rayon, liste]) =>
   liste.map(m => { const n = norm(m); return { n, rayon, re: new RegExp("(^|[^a-z])" + echapRe(n) + "(s|x)?($|[^a-z])") }; }));
 
@@ -317,6 +344,10 @@ function stockageDemo() {
     ecrire(KI, true);
   }
   let produits = lire(KP, {});
+  const KPX = "courses-demo-prix", KH = "courses-demo-habituels", KR = "courses-demo-reglages";
+  let prix = lire(KPX, []), habituels = lire(KH, {}), reglages = lire(KR, {});
+  const abP = new Set(), abH = new Set(), abR = new Set();
+  const listeH = () => Object.entries(habituels).map(([id, h]) => ({ id, ...h }));
   const abonnes = new Set();
   const diffuser = () => { ecrire(KA, articles); abonnes.forEach(cb => cb(articles.map(a => ({ ...a })), false)); };
   const nouvelId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
@@ -332,7 +363,21 @@ function stockageDemo() {
     async supprimerPlusieurs(ids) { const s = new Set(ids); articles = articles.filter(a => !s.has(a.id)); diffuser(); },
     async lireProduit(code) { return produits[code] || null; },
     async enregistrerProduit(code, d) { produits[code] = { ...(produits[code] || {}), ...d }; ecrire(KP, produits); },
-    reinitialiser() { try { [KA, KP, KI].forEach(k => localStorage.removeItem(k)); } catch {} location.reload(); },
+    // Prix, habituels, réglages
+    abonnerPrix(cb) { abP.add(cb); cb(prix.map(p => ({ ...p }))); return () => abP.delete(cb); },
+    async ajouterPrix(e) { prix.push({ id: nouvelId(), ...e }); ecrire(KPX, prix); abP.forEach(cb => cb(prix.map(p => ({ ...p })))); },
+    abonnerHabituels(cb) { abH.add(cb); cb(listeH()); return () => abH.delete(cb); },
+    async compterAchats(items) {
+      for (const a of items) {
+        const id = slugNom(a.nom), h = habituels[id] || {};
+        habituels[id] = { ...h, nom: a.nom, rayon: a.rayon || "autre", qte: a.qte || "", nb: (h.nb || 0) + 1, dernier: Date.now(), ...(a.codeBarre ? { codeBarre: a.codeBarre } : {}) };
+      }
+      ecrire(KH, habituels); abH.forEach(cb => cb(listeH()));
+    },
+    async oublierHabituel(id) { delete habituels[id]; ecrire(KH, habituels); abH.forEach(cb => cb(listeH())); },
+    abonnerReglages(cb) { abR.add(cb); cb({ ...reglages }); return () => abR.delete(cb); },
+    async enregistrerReglages(p) { reglages = { ...reglages, ...p }; ecrire(KR, reglages); abR.forEach(cb => cb({ ...reglages })); },
+    reinitialiser() { try { [KA, KP, KI, KPX, KH, KR].forEach(k => localStorage.removeItem(k)); } catch {} location.reload(); },
   };
 }
 
@@ -349,6 +394,7 @@ async function stockageFirebase() {
   catch { db = fs.getFirestore(app); }
   const colArticles = fs.collection(db, "foyers", CONFIG.foyer, "articles");
   const colProduits = fs.collection(db, "foyers", CONFIG.foyer, "produits");
+  const col = nom => fs.collection(db, "foyers", CONFIG.foyer, nom);
   return {
     auth: {
       surChangement: cb => authMod.onAuthStateChanged(auth, cb),
@@ -369,6 +415,22 @@ async function stockageFirebase() {
     },
     async lireProduit(code) { const s = await fs.getDoc(fs.doc(colProduits, code)); return s.exists() ? s.data() : null; },
     enregistrerProduit: (code, d) => fs.setDoc(fs.doc(colProduits, code), d, { merge: true }),
+    // Prix, habituels, réglages
+    abonnerPrix: cb => fs.onSnapshot(col("prix"), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn(e)),
+    ajouterPrix: e => fs.addDoc(col("prix"), e),
+    abonnerHabituels: cb => fs.onSnapshot(col("habituels"), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), e => console.warn(e)),
+    async compterAchats(items) {
+      const lot = fs.writeBatch(db);
+      const vus = new Set();
+      for (const a of items) {
+        const id = slugNom(a.nom); if (vus.has(id)) continue; vus.add(id);
+        lot.set(fs.doc(col("habituels"), id), { nom: a.nom, rayon: a.rayon || "autre", qte: a.qte || "", nb: fs.increment(1), dernier: Date.now(), ...(a.codeBarre ? { codeBarre: a.codeBarre } : {}) }, { merge: true });
+      }
+      await lot.commit();
+    },
+    oublierHabituel: id => fs.deleteDoc(fs.doc(col("habituels"), id)),
+    abonnerReglages: cb => fs.onSnapshot(fs.doc(col("reglages"), "general"), s => cb(s.exists() ? s.data() : {}), e => console.warn(e)),
+    enregistrerReglages: p => fs.setDoc(fs.doc(col("reglages"), "general"), p, { merge: true }),
   };
 }
 
@@ -393,8 +455,48 @@ function lirePrix(v) {
 }
 
 /* ---------- État ---------- */
-let stockage = null, utilisateur = null, articles = [], desabonner = null;
+let stockage = null, utilisateur = null, articles = [], desabonnements = [];
+let prixListe = [], habituels = [], reglages = {}, indexDesPrix = new Map();
 const moi = () => utilisateur?.demo ? "Fred" : (CONFIG.membres[utilisateur?.email] || (utilisateur?.email || "").split("@")[0] || "?");
+const magasinCourant = () => String(reglages.magasin || "").trim();
+const dateCourte = t => t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
+
+/* Ordre des rayons : celui choisi dans les réglages, complété par les rayons manquants. */
+function rayonsOrdonnes() {
+  const ordre = (reglages.ordreRayons || []).filter(id => IDS_RAYONS.has(id));
+  const reste = RAYONS.map(r => r.id).filter(id => !ordre.includes(id));
+  return [...ordre, ...reste].map(id => RAYONS.find(r => r.id === id));
+}
+
+/* Index des prix : par code-barres et par nom, du plus récent au plus ancien. */
+function reindexerPrix() {
+  const m = new Map();
+  for (const p of prixListe) {
+    if (typeof p.prix !== "number") continue;
+    for (const k of [p.codeBarre && "c:" + p.codeBarre, p.nomCle && "n:" + p.nomCle]) {
+      if (!k) continue;
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(p);
+    }
+  }
+  for (const l of m.values()) l.sort((a, b) => (b.date || 0) - (a.date || 0));
+  indexDesPrix = m;
+}
+const historiquePrix = a => (a.codeBarre && indexDesPrix.get("c:" + a.codeBarre)) || indexDesPrix.get("n:" + slugNom(a.nom)) || [];
+const dernierPrix = a => historiquePrix(a)[0]?.prix ?? null;
+function noterPrix(a, prix) {
+  return stockage.ajouterPrix({
+    nom: a.nom, nomCle: slugNom(a.nom), codeBarre: a.codeBarre || null, prix, qte: a.qte || "",
+    magasin: magasinCourant(), date: Date.now(), source: "appli", par: moi(),
+  });
+}
+function lignesHistorique(a, max = 5) {
+  const h = historiquePrix(a);
+  if (!h.length) return "";
+  const min = h.reduce((m, p) => p.prix < m.prix ? p : m, h[0]);
+  const lignes = h.slice(0, max).map(p => `<li><b>${euros(p.prix)}</b> · ${esc(p.magasin || "magasin ?")} · ${dateCourte(p.date)}</li>`).join("");
+  return `<div class="histo"><p>Prix déjà payés${h.length > 1 ? ` · le moins cher : <b>${euros(min.prix)}</b> (${esc(min.magasin || "?")})` : ""}</p><ul>${lignes}</ul></div>`;
+}
 
 /* ---------- Affichage ---------- */
 function vue(nom) {
@@ -411,7 +513,8 @@ function etatSync(depuisCache) {
 }
 function ligneArticle(a) {
   const l = a.lactose && (a.lactose === "lait" || a.lactose === "traces") ? `<span class="badge ${LACT[a.lactose].cls}">${LACT[a.lactose].txt}</span>` : "";
-  const prix = typeof a.prix === "number" ? `<span>${euros(a.prix)}</span>` : "";
+  const connu = typeof a.prix === "number" ? null : dernierPrix(a);
+  const prix = typeof a.prix === "number" ? `<span>${euros(a.prix)}</span>` : connu !== null ? `<span class="estime">≈ ${euros(connu)}</span>` : "";
   const qui = a.ajoutePar && a.ajoutePar !== moi() ? `<span>par ${esc(a.ajoutePar)}</span>` : "";
   const meta = [l, prix, qui].filter(Boolean).join("");
   return `<li class="art${a.coche ? " coche" : ""}" data-id="${esc(a.id)}">
@@ -430,8 +533,13 @@ function rendre() {
     h = `<div class="vide"><b>La liste est vide</b>Ajoute un article en bas, ou scanne un produit.</div>`;
   } else {
     const pct = Math.round(coches.length / total * 100);
-    h += `<div class="progres"><p><b>${coches.length}</b> sur ${total} dans le caddie</p><div class="barre"><i style="width:${pct}%"></i></div></div>`;
-    for (const r of RAYONS) {
+    // Estimation : prix saisi, sinon dernier prix connu.
+    let estim = 0, chiffres = 0;
+    for (const a of articles) { const p = typeof a.prix === "number" ? a.prix : dernierPrix(a); if (p !== null) { estim += p; chiffres++; } }
+    const mag = magasinCourant();
+    h += `<div class="progres"><p><b>${coches.length}</b> sur ${total} dans le caddie</p><div class="barre"><i style="width:${pct}%"></i></div>
+      <div class="infos-courses"><button class="lien" data-act="reglages">${mag ? esc(mag) : "Choisir le magasin"}</button>${chiffres ? `<span>Estimation ≈ <b>${euros(estim)}</b>${chiffres < total ? ` (${chiffres}/${total} chiffrés)` : ""}</span>` : ""}</div></div>`;
+    for (const r of rayonsOrdonnes()) {
       const items = aFaire.filter(a => (IDS_RAYONS.has(a.rayon) ? a.rayon : "autre") === r.id).sort((a, b) => (a.creeLe || 0) - (b.creeLe || 0));
       if (!items.length) continue;
       h += `<section class="groupe"><h3><span>${r.nom}</span><span>${items.length}</span></h3><ul class="liste">${items.map(ligneArticle).join("")}</ul></section>`;
@@ -503,11 +611,13 @@ $("#form-ajout").addEventListener("submit", async e => {
 $("#contenu").addEventListener("click", async e => {
   const cible = e.target.closest("[data-act]"); if (!cible) return;
   const act = cible.dataset.act;
+  if (act === "reglages") { ouvrirReglages(); return; }
   if (act === "vider") {
     const coches = articles.filter(a => a.coche);
     if (!coches.length) return;
     try {
       await stockage.supprimerPlusieurs(coches.map(a => a.id));
+      stockage.compterAchats(coches).catch(e => console.warn(e));
       toast(`${coches.length} article${coches.length > 1 ? "s" : ""} retiré${coches.length > 1 ? "s" : ""}`, {
         libelle: "Annuler", fn: () => coches.forEach(({ id, ...reste }) => stockage.ajouter(reste).catch(erreurAction))
       });
@@ -533,6 +643,7 @@ function ouvrirEdition(a) {
         <label class="champ">Prix payé (€)<input name="prix" inputmode="decimal" value="${typeof a.prix === "number" ? String(a.prix).replace(".", ",") : ""}" placeholder="ex. 3,49"></label>
       </div>
       <label class="champ">Rayon<select name="rayon">${options}</select></label>
+      ${lignesHistorique(a)}
       ${infos ? `<p class="aide">${infos}</p>` : ""}
       <div class="actions"><button type="button" class="btn danger" id="btn-supprimer">Supprimer</button><button class="btn primaire">Enregistrer</button></div>
     </form>`);
@@ -541,9 +652,11 @@ function ouvrirEdition(a) {
     const f = new FormData(e.target);
     const nom = majuscule(String(f.get("nom")).trim()); if (!nom) return;
     const prix = lirePrix(f.get("prix"));
+    const qte = String(f.get("qte")).trim();
     fermerFeuille();
     try {
-      await stockage.modifier(a.id, { nom, qte: String(f.get("qte")).trim(), rayon: String(f.get("rayon")), prix });
+      await stockage.modifier(a.id, { nom, qte, rayon: String(f.get("rayon")), prix });
+      if (prix && prix !== a.prix) await noterPrix({ ...a, nom, qte }, prix);
       if (a.codeBarre) await stockage.enregistrerProduit(a.codeBarre, { nom, rayon: String(f.get("rayon")), ...(prix ? { dernierPrix: prix } : {}) });
     } catch (err) { erreurAction(err); }
   });
@@ -677,6 +790,7 @@ function afficherProduit(code, p, memo, horsLigne) {
   const ns = (p?.nutriscore_grade || "").toLowerCase();
   const rayon = memo?.rayon || devinerRayon(nom, p?.categories_tags);
   const inconnu = !p && !memo;
+  const dernierConnu = dernierPrix({ nom, codeBarre: code }) ?? memo?.dernierPrix ?? null;
   const message = inconnu ? (horsLigne ? "Open Food Facts ne répond pas. Donne un nom au produit pour l'ajouter quand même." : "Produit absent d'Open Food Facts. Donne-lui un nom : il sera reconnu au prochain scan.") : "";
   ouvrirFeuille(`${enteteFeuille(inconnu ? "Produit inconnu" : "Produit")}
     <div class="produit">
@@ -692,13 +806,15 @@ function afficherProduit(code, p, memo, horsLigne) {
         <label class="champ">Nom sur la liste<input name="nom" value="${esc(nom)}" required></label>
         <label class="champ">Quantité<input name="qte" placeholder="ex. x2"></label>
       </div>
+      <label class="champ">Prix en rayon (€, facultatif)<input name="prix" inputmode="decimal" placeholder="${dernierConnu !== null ? "dernier : " + String(dernierConnu).replace(".", ",") : "ex. 2,49"}"></label>
+      ${lignesHistorique({ nom, codeBarre: code }, 3)}
       <div class="pile">
         <button class="btn primaire plein" name="mode" value="liste">Ajouter à la liste</button>
         <button class="btn plein" name="mode" value="caddie">Ajouter, déjà dans le caddie</button>
         <button type="button" class="btn plein" id="btn-autre">Scanner un autre produit</button>
       </div>
     </form>
-    <p class="source">Données : Open Food Facts${memo?.dernierPrix ? ` · dernier prix payé ${euros(memo.dernierPrix)}` : ""}</p>`);
+    <p class="source">Données : Open Food Facts</p>`);
   $("#btn-autre").addEventListener("click", ouvrirScanner);
   $("#form-produit").addEventListener("submit", async e => {
     e.preventDefault();
@@ -707,25 +823,125 @@ function afficherProduit(code, p, memo, horsLigne) {
     const n = majuscule(String(f.get("nom")).trim()); if (!n) return;
     const r = memo?.rayon || devinerRayon(n, p?.categories_tags);
     const article = { nom: n, qte: String(f.get("qte") || "").trim(), rayon: r, coche: mode === "caddie", creeLe: Date.now(), ajoutePar: moi(), codeBarre: code, lactose: lact };
+    const prix = lirePrix(f.get("prix"));
+    if (prix) article.prix = prix;
     if (image) article.image = image;
     if (mode === "caddie") { article.cocheLe = Date.now(); article.cochePar = moi(); }
     fermerFeuille();
     try {
       await stockage.ajouter(article);
+      if (prix) await noterPrix(article, prix);
       await stockage.enregistrerProduit(code, { nom: n, marque, image, lactose: lact, rayon: r });
       toast(mode === "caddie" ? `${n} : dans le caddie ✓` : `${n} ajouté`);
     } catch (err) { erreurAction(err); }
   });
 }
 
-/* ---------- Profil ---------- */
+/* ---------- Habituels ---------- */
+function ouvrirHabituels() {
+  const presents = new Set(articles.filter(a => !a.coche).map(a => slugNom(a.nom)));
+  const liste = habituels.filter(h => h.nom && !presents.has(h.id))
+    .sort((a, b) => (b.nb || 0) - (a.nb || 0) || (b.dernier || 0) - (a.dernier || 0));
+  const lignes = liste.map(h => {
+    const connu = dernierPrix(h);
+    return `<li class="art" data-hid="${esc(h.id)}">
+      <button class="tick ajout-h" data-act="ajouter-h" aria-label="Ajouter ${esc(h.nom)}">+</button>
+      <div class="corps" data-act="ajouter-h"><div class="nom">${esc(h.nom)}${h.qte ? `<span class="qte">${esc(h.qte)}</span>` : ""}</div>
+        <div class="meta"><span>acheté ${h.nb || 1} fois</span>${connu !== null ? `<span class="estime">≈ ${euros(connu)}</span>` : ""}</div></div>
+      <button class="plus" data-act="oublier-h" aria-label="Oublier ${esc(h.nom)}">✕</button></li>`;
+  }).join("");
+  ouvrirFeuille(`${enteteFeuille("Habituels")}
+    ${liste.length ? `<p class="aide">Touche un article pour le remettre sur la liste.</p><ul class="liste" id="liste-h">${lignes}</ul>`
+      : `<p class="aide">${habituels.length ? "Tous vos habituels sont déjà sur la liste." : "Vide pour l'instant. Les articles que vous retirez du caddie (« Retirer les cochés ») viennent ici, classés par nombre d'achats."}</p>`}`);
+  $("#liste-h")?.addEventListener("click", async e => {
+    const c = e.target.closest("[data-act]"); if (!c) return;
+    const li = c.closest("li[data-hid]"); const h = habituels.find(x => x.id === li?.dataset.hid); if (!h) return;
+    li.remove();
+    if (c.dataset.act === "oublier-h") { stockage.oublierHabituel(h.id).catch(erreurAction); return; }
+    try {
+      await stockage.ajouter({ nom: h.nom, qte: h.qte || "", rayon: IDS_RAYONS.has(h.rayon) ? h.rayon : devinerRayon(h.nom), coche: false, creeLe: Date.now(), ajoutePar: moi(), ...(h.codeBarre ? { codeBarre: h.codeBarre } : {}) });
+      toast(`${h.nom} ajouté`);
+    } catch (err) { erreurAction(err); }
+  });
+}
+$("#btn-habituels").addEventListener("click", ouvrirHabituels);
+
+/* ---------- Prix connus ---------- */
+function ouvrirPrix() {
+  // Un produit = un code-barres, sinon un nom.
+  const groupes = new Map();
+  for (const p of prixListe) {
+    if (typeof p.prix !== "number") continue;
+    const k = p.codeBarre ? "c:" + p.codeBarre : "n:" + (p.nomCle || slugNom(p.nom));
+    if (!groupes.has(k)) groupes.set(k, []);
+    groupes.get(k).push(p);
+  }
+  const produits = [...groupes.values()].map(l => {
+    l.sort((a, b) => (b.date || 0) - (a.date || 0));
+    const min = l.reduce((m, p) => p.prix < m.prix ? p : m, l[0]);
+    return { nom: l[0].nom, dernier: l[0], min, nb: l.length };
+  }).sort((a, b) => norm(a.nom).localeCompare(norm(b.nom)));
+  const ligne = g => `<li class="ligne-prix" data-n="${esc(norm(g.nom))}"><div><b>${esc(g.nom)}</b><span>${esc(g.dernier.magasin || "?")} · ${dateCourte(g.dernier.date)}${g.nb > 1 && g.min !== g.dernier ? ` · min ${euros(g.min.prix)} (${esc(g.min.magasin || "?")})` : ""}</span></div><strong>${euros(g.dernier.prix)}</strong></li>`;
+  ouvrirFeuille(`${enteteFeuille("Prix connus")}
+    ${produits.length ? `<input class="recherche" id="recherche-prix" placeholder="Chercher un produit…" autocomplete="off"><ul class="prix-liste" id="prix-liste">${produits.map(ligne).join("")}</ul>`
+      : `<p class="aide">Aucun prix pour l'instant. Saisis un prix via ⋯ sur un article, au moment du scan, ou envoie la photo de ton ticket de caisse à Claude.</p>`}
+    <p class="source">${prixListe.length} prix enregistrés</p>`);
+  $("#recherche-prix")?.addEventListener("input", e => {
+    const q = norm(e.target.value);
+    document.querySelectorAll("#prix-liste li").forEach(li => { li.hidden = q && !li.dataset.n.includes(q); });
+  });
+}
+
+/* ---------- Magasin et ordre des rayons ---------- */
+function ouvrirReglages() {
+  let ordre = rayonsOrdonnes().map(r => r.id);
+  const magasins = [...new Set([...(reglages.magasins || []), ...prixListe.map(p => p.magasin).filter(Boolean)])];
+  const dessiner = () => {
+    $("#ordre-rayons").innerHTML = ordre.map((id, i) => `<li data-i="${i}"><span>${esc(RAYONS.find(r => r.id === id).nom)}</span>
+      <button type="button" class="fleche" data-dir="-1" ${i === 0 ? "disabled" : ""} aria-label="Monter">↑</button>
+      <button type="button" class="fleche" data-dir="1" ${i === ordre.length - 1 ? "disabled" : ""} aria-label="Descendre">↓</button></li>`).join("");
+  };
+  ouvrirFeuille(`${enteteFeuille("Magasin & rayons")}
+    <form id="form-reglages">
+      <label class="champ">Magasin habituel (sert à noter les prix)<input name="magasin" list="liste-magasins" value="${esc(magasinCourant())}" placeholder="ex. Super U Saint-Louis"></label>
+      <datalist id="liste-magasins">${magasins.map(m => `<option value="${esc(m)}">`).join("")}</datalist>
+      <p class="aide">Ordre des rayons, dans le sens où tu parcours le magasin :</p>
+      <ul class="ordre" id="ordre-rayons"></ul>
+      <div class="actions"><button type="button" class="btn" id="btn-ordre-defaut">Ordre par défaut</button><button class="btn primaire">Enregistrer</button></div>
+    </form>`);
+  dessiner();
+  $("#ordre-rayons").addEventListener("click", e => {
+    const b = e.target.closest("button[data-dir]"); if (!b) return;
+    const i = Number(b.closest("li").dataset.i), j = i + Number(b.dataset.dir);
+    if (j < 0 || j >= ordre.length) return;
+    [ordre[i], ordre[j]] = [ordre[j], ordre[i]];
+    dessiner();
+  });
+  $("#btn-ordre-defaut").addEventListener("click", () => { ordre = RAYONS.map(r => r.id); dessiner(); });
+  $("#form-reglages").addEventListener("submit", async e => {
+    e.preventDefault();
+    const magasin = String(new FormData(e.target).get("magasin") || "").trim();
+    const liste = magasin && !magasins.includes(magasin) ? [...(reglages.magasins || []), magasin] : (reglages.magasins || []);
+    fermerFeuille();
+    try { await stockage.enregistrerReglages({ magasin, magasins: liste, ordreRayons: ordre }); toast("Réglages enregistrés"); }
+    catch (err) { erreurAction(err); }
+  });
+}
+
+/* ---------- Menu ---------- */
 $("#btn-profil").addEventListener("click", () => {
   ouvrirFeuille(`${enteteFeuille(DEMO ? "Mode démo" : moi())}
     <p class="aide">${DEMO ? "Les données restent sur cet appareil. Une fois Firebase configuré, la liste sera partagée en temps réel." : "Connecté avec " + esc(utilisateur?.email || "")}</p>
     <div class="pile">
+      <button class="btn plein" id="m-habituels">Habituels</button>
+      <button class="btn plein" id="m-prix">Prix connus</button>
+      <button class="btn plein" id="m-reglages">Magasin & ordre des rayons</button>
       ${DEMO ? `<button class="btn danger plein" id="btn-reset">Effacer les données de démo</button>` : `<button class="btn plein" id="btn-deco">Se déconnecter</button>`}
     </div>
     <p class="source">Infos produits : Open Food Facts (base collaborative). En cas de doute, l'étiquette fait foi. · version ${VERSION_APPLI}</p>`);
+  $("#m-habituels").addEventListener("click", ouvrirHabituels);
+  $("#m-prix").addEventListener("click", ouvrirPrix);
+  $("#m-reglages").addEventListener("click", ouvrirReglages);
   $("#btn-reset")?.addEventListener("click", () => stockage.reinitialiser());
   $("#btn-deco")?.addEventListener("click", () => { fermerFeuille(); stockage.auth.deconnexion(); });
 });
@@ -752,13 +968,19 @@ async function demarrer() {
   $("#bandeau-demo").hidden = !DEMO;
   stockage.auth.surChangement(u => {
     utilisateur = u;
-    if (desabonner) { desabonner(); desabonner = null; }
-    if (!u) { articles = []; vue("connexion"); return; }
+    desabonnements.forEach(f => { try { f(); } catch {} });
+    desabonnements = [];
+    if (!u) { articles = []; prixListe = []; habituels = []; reglages = {}; vue("connexion"); return; }
     if (!u.demo && !CONFIG.membres[u.email]) { $("#erreur-connexion").textContent = "Ce compte n'a pas accès à la liste."; stockage.auth.deconnexion(); return; }
     $("#btn-profil").textContent = moi().charAt(0).toUpperCase();
     vue("liste");
-    desabonner = stockage.abonner((items, depuisCache) => { articles = items; etatSync(depuisCache); rendre(); },
-      err => { console.error(err); toast(err.code === "permission-denied" ? "Accès refusé par la base. Vérifie les règles Firestore." : "Synchronisation interrompue."); });
+    desabonnements.push(
+      stockage.abonner((items, depuisCache) => { articles = items; etatSync(depuisCache); rendre(); },
+        err => { console.error(err); toast(err.code === "permission-denied" ? "Accès refusé par la base. Vérifie les règles Firestore." : "Synchronisation interrompue."); }),
+      stockage.abonnerPrix(l => { prixListe = l; reindexerPrix(); rendre(); }),
+      stockage.abonnerHabituels(l => { habituels = l; }),
+      stockage.abonnerReglages(r => { reglages = r || {}; rendre(); }),
+    );
   });
 }
 demarrer();
