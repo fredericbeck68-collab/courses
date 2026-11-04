@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Courses</title>
+<meta name="theme-color" content="#1f7a4d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Courses">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+<style>
+:root{
+  --fond:#f4f5f1; --carte:#ffffff; --texte:#1b201c; --doux:#68716a; --ligne:#e2e5de;
+  --accent:#1f7a4d; --accent-fort:#18643f; --accent-doux:#e2f0e7;
+  --danger:#b83227; --danger-doux:#fbe8e5; --alerte:#9a6206; --alerte-doux:#fcf0d9;
+  --ombre:0 10px 30px rgba(20,30,20,.14);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --fond:#111412; --carte:#1a1e1b; --texte:#e8ebe6; --doux:#99a29a; --ligne:#2a302b;
+    --accent:#45b67f; --accent-fort:#5cc690; --accent-doux:#183626;
+    --danger:#f07163; --danger-doux:#3b1c18; --alerte:#e6a94c; --alerte-doux:#3a2b12;
+    --ombre:0 10px 30px rgba(0,0,0,.5);
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif;background:var(--fond);color:var(--texte);-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font:inherit;font-size:16px;color:var(--texte)}
+[hidden]{display:none!important}
+
+/* En-tête */
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;
+  padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;background:color-mix(in srgb,var(--fond) 88%,transparent);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+header h1{flex:1;margin:0;font-size:30px;font-weight:760;letter-spacing:-.025em}
+.sync{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--doux)}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.sync.hors i{background:var(--alerte)}
+.sync.demo i{background:var(--doux)}
+.avatar{width:36px;height:36px;border-radius:50%;border:0;background:var(--accent-doux);color:var(--accent);font-weight:700;font-size:15px}
+
+main{max-width:640px;margin:0 auto;padding:4px 16px calc(env(safe-area-inset-bottom) + 120px)}
+.bandeau{margin:4px 0 12px;padding:10px 12px;border-radius:12px;background:var(--alerte-doux);color:var(--alerte);font-size:13.5px;line-height:1.4}
+
+/* Progression */
+.progres{margin:2px 0 14px}
+.progres p{margin:0 0 6px;font-size:13.5px;color:var(--doux)}
+.progres p b{color:var(--texte)}
+.barre{height:6px;border-radius:99px;background:var(--ligne);overflow:hidden}
+.barre i{display:block;height:100%;background:var(--accent);border-radius:99px;transition:width .3s}
+
+/* Groupes */
+.groupe{margin:0 0 16px}
+.groupe h3{margin:0 4px 6px;font-size:12.5px;font-weight:650;text-transform:uppercase;letter-spacing:.06em;color:var(--doux);display:flex;justify-content:space-between}
+.liste{list-style:none;margin:0;padding:0;background:var(--carte);border-radius:14px;overflow:hidden;border:1px solid var(--ligne)}
+.art{display:flex;align-items:center;gap:10px;padding:10px 6px 10px 12px;min-height:54px}
+.art + .art{border-top:1px solid var(--ligne)}
+.tick{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid color-mix(in srgb,var(--doux) 55%,transparent);background:transparent;display:grid;place-items:center;padding:0}
+.tick svg{width:15px;height:15px;opacity:0}
+.coche .tick{background:var(--accent);border-color:var(--accent)}
+.coche .tick svg{opacity:1}
+.vignette{flex:none;width:34px;height:34px;border-radius:8px;object-fit:cover;background:var(--ligne)}
+.corps{flex:1;min-width:0;cursor:pointer}
+.nom{font-size:16.5px;line-height:1.25;word-wrap:break-word}
+.qte{color:var(--doux);font-size:14px;margin-left:4px}
+.coche .nom{text-decoration:line-through;color:var(--doux)}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:3px;font-size:12.5px;color:var(--doux)}
+.plus{flex:none;width:40px;height:40px;border:0;background:transparent;color:var(--doux);font-size:20px;border-radius:10px}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600}
+.b-lait{background:var(--danger-doux);color:var(--danger)}
+.b-traces{background:var(--alerte-doux);color:var(--alerte)}
+.b-sans,.b-ok{background:var(--accent-doux);color:var(--accent)}
+.b-inconnu{background:var(--ligne);color:var(--doux)}
+.vider{border:0;background:transparent;color:var(--accent);font-size:13px;font-weight:650;text-transform:none;letter-spacing:0;padding:0}
+.vide{text-align:center;color:var(--doux);padding:48px 20px;line-height:1.5}
+.vide b{display:block;color:var(--texte);font-size:18px;margin-bottom:4px}
+.total{margin:4px 4px 0;font-size:13.5px;color:var(--doux);text-align:right}
+
+/* Barre d'ajout */
+.ajout{position:fixed;left:0;right:0;bottom:0;z-index:6;padding:10px 16px calc(env(safe-area-inset-bottom) + 10px);
+  background:color-mix(in srgb,var(--fond) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--ligne)}
+.ajout form{max-width:640px;margin:0 auto;display:flex;gap:8px}
+.ajout input{flex:1;min-width:0;height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--ligne);background:var(--carte);outline:none}
+.ajout input:focus{border-color:var(--accent)}
+.rond{flex:none;width:48px;height:48px;border-radius:14px;border:0;display:grid;place-items:center}
+.rond svg{width:24px;height:24px}
+.r-scan{background:var(--accent);color:#fff}
+.r-ajout{background:var(--accent-doux);color:var(--accent)}
+
+/* Boutons et champs */
+.btn{height:48px;padding:0 18px;border-radius:13px;border:0;background:var(--ligne);font-weight:650;font-size:16px}
+.btn.primaire{background:var(--accent);color:#fff}
+.btn.danger{background:var(--danger-doux);color:var(--danger)}
+.btn.plein{width:100%}
+label.champ{display:block;margin:0 0 12px;font-size:13px;font-weight:600;color:var(--doux)}
+label.champ input,label.champ select{display:block;width:100%;margin-top:5px;height:46px;padding:0 12px;border-radius:12px;border:1px solid var(--ligne);background:var(--fond);outline:none;-webkit-appearance:none;appearance:none}
+label.champ input:focus,label.champ select:focus{border-color:var(--accent)}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:10px;margin-top:8px}
+.actions .btn{flex:1}
+.pile{display:grid;gap:10px;margin-top:6px}
+
+/* Feuille du bas */
+.feuille{position:fixed;inset:0;z-index:20}
+.feuille .fond-noir{position:absolute;inset:0;background:rgba(0,0,0,.42);opacity:0;transition:opacity .22s}
+.feuille .panneau{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;max-height:90vh;overflow:auto;
+  background:var(--carte);border-radius:22px 22px 0 0;padding:8px 18px calc(env(safe-area-inset-bottom) + 18px);
+  box-shadow:var(--ombre);transform:translateY(100%);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.feuille.ouverte .fond-noir{opacity:1}
+.feuille.ouverte .panneau{transform:none}
+.poignee{width:38px;height:5px;border-radius:99px;background:var(--ligne);margin:2px auto 10px}
+.titre-f{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.titre-f h2{margin:0;font-size:20px;letter-spacing:-.01em}
+.croix{width:34px;height:34px;border-radius:50%;border:0;background:var(--ligne);color:var(--doux);font-size:15px}
+#lecteur{border-radius:14px;overflow:hidden;background:#000;min-height:230px}
+#lecteur video{width:100%!important;display:block}
+.aide{font-size:13.5px;color:var(--doux);margin:10px 2px;line-height:1.45}
+.ligne-code{display:flex;gap:8px}
+.ligne-code input{flex:1;min-width:0;height:46px;padding:0 12px;border-radius:12px;border:1px solid var(--ligne);background:var(--fond);outline:none}
+
+/* Fiche produit */
+.produit{display:flex;gap:14px;align-items:flex-start;margin-bottom:12px}
+.produit img{width:84px;height:84px;object-fit:contain;border-radius:12px;background:#fff;border:1px solid var(--ligne)}
+.produit .ph{width:84px;height:84px;border-radius:12px;background:var(--ligne);display:grid;place-items:center;color:var(--doux);font-size:30px}
+.produit h4{margin:0 0 3px;font-size:17px;line-height:1.25}
+.produit p{margin:0;color:var(--doux);font-size:13.5px}
+.lact{display:flex;align-items:center;gap:8px;padding:11px 12px;border-radius:12px;font-weight:650;margin-bottom:10px}
+.lact.b-lait{border-radius:12px}
+.nutri{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;color:#fff;font-weight:800;font-size:13px;text-transform:uppercase;margin-right:6px}
+.n-a{background:#038141}.n-b{background:#85bb2f}.n-c{background:#d6a400}.n-d{background:#ee8100}.n-e{background:#e63e11}
+details{margin:6px 0 12px;font-size:13.5px;color:var(--doux)}
+details summary{cursor:pointer;font-weight:600;color:var(--texte)}
+details p{line-height:1.45}
+.source{font-size:11.5px;color:var(--doux);text-align:center;margin-top:12px}
+.chargement{padding:40px 0;text-align:center;color:var(--doux)}
+
+/* Connexion */
+.connexion{max-width:380px;margin:12vh auto 0;padding:0 20px}
+.connexion h2{font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
+.connexion p{color:var(--doux);margin:0 0 20px}
+.erreur{color:var(--danger);font-size:14px;min-height:20px;margin:4px 0 8px}
+
+/* Toast */
+.toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:30;max-width:520px;margin:0 auto;
+  display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#1d241f;color:#fff;font-size:14.5px;
+  box-shadow:var(--ombre);opacity:0;transform:translateY(10px);pointer-events:none;transition:.2s}
+.toast.visible{opacity:1;transform:none;pointer-events:auto}
+.toast span{flex:1}
+.toast button{border:0;background:transparent;color:#7fe0ad;font-weight:700}
+</style>
+</head>
+<body>
+
+<header id="entete" hidden>
+  <h1>Courses</h1>
+  <div class="sync" id="sync"><i></i><span>…</span></div>
+  <button class="avatar" id="btn-profil" aria-label="Profil">?</button>
+</header>
+
+<section id="vue-connexion" class="connexion" hidden>
+  <h2>Courses</h2>
+  <p>La liste partagée de la maison.</p>
+  <form id="form-connexion">
+    <label class="champ">Email<input type="email" name="email" autocomplete="username" required></label>
+    <label class="champ">Mot de passe<input type="password" name="mdp" autocomplete="current-password" required></label>
+    <div class="erreur" id="erreur-connexion"></div>
+    <button class="btn primaire plein" id="btn-connexion">Se connecter</button>
+  </form>
+</section>
+
+<main id="vue-liste" hidden>
+  <div id="bandeau-demo" class="bandeau" hidden>Mode démo : la liste reste sur ce téléphone. Renseigne la configuration Firebase pour la partager.</div>
+  <div id="contenu"></div>
+</main>
+
+<div class="ajout" id="barre-ajout" hidden>
+  <form id="form-ajout" autocomplete="off">
+    <input id="saisie" placeholder="Ajouter… (ex. 6 œufs, riz)" enterkeyhint="done" aria-label="Ajouter un article">
+    <button type="submit" class="rond r-ajout" aria-label="Ajouter">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button type="button" class="rond r-scan" id="btn-scan" aria-label="Scanner un code-barres">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 8v8M11 8v8M14 8v8M17 8v8" stroke-width="1.6"/></svg>
+    </button>
+  </form>
+</div>
+
+<div class="feuille" id="feuille" hidden>
+  <div class="fond-noir" data-fermer></div>
+  <div class="panneau" role="dialog" aria-modal="true"><div class="poignee"></div><div id="feuille-contenu"></div></div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script type="module">
+/* ============================================================
+   CONFIGURATION — à remplir avec les infos de ton projet Firebase
+   (Console Firebase › Paramètres du projet › Vos applications › Config)
+   Tant que apiKey vaut "A_REMPLIR", l'appli tourne en mode démo local.
+   ============================================================ */
+const CONFIG = {
+  firebase: {
+    apiKey: "AIzaSyDrwaZD9n70sZVbgEKgd1uZ8BOKVOqt91s",
+    authDomain: "courses-469aa.firebaseapp.com",
+    projectId: "courses-469aa",
+    storageBucket: "courses-469aa.firebasestorage.app",
+    messagingSenderId: "163363815101",
+    appId: "1:163363815101:web:e02977002af4c4d84681d4"
+  },
+  foyer: "maison",
+  membres: {
+    "frederic.beck68@gmail.com": "Fred",
+    "chailletjustine@gmail.com": "Justine"
+  }
+};
+const FIREBASE_VERSION = "10.12.2";
+const DEMO = !CONFIG.firebase.apiKey || CONFIG.firebase.apiKey === "A_REMPLIR";
+
+/* ---------- Rayons et devinette du rayon ---------- */
+const RAYONS = [
+  { id: "fruits-legumes", nom: "Fruits & légumes" },
+  { id: "boucherie",      nom: "Boucherie" },
+  { id: "poissonnerie",   nom: "Poissonnerie" },
+  { id: "frais",          nom: "Frais" },
+  { id: "boulangerie",    nom: "Boulangerie" },
+  { id: "epicerie",       nom: "Épicerie" },
+  { id: "surgeles",       nom: "Surgelés" },
+  { id: "boissons",       nom: "Boissons" },
+  { id: "maison",         nom: "Hygiène & maison" },
+  { id: "autre",          nom: "Autre" },
+];
+const IDS_RAYONS = new Set(RAYONS.map(r => r.id));
+const MOTS = {
+  "fruits-legumes": ["tomate","concombre","oignon","ail","citron","haricot vert","haricots verts","pomme de terre","pommes de terre","patate","salade","carotte","courgette","poivron","potiron","courge","butternut","persil","menthe","coriandre","basilic","ciboulette","banane","pomme","poire","orange","clementine","fraise","avocat","champignon","poireau","epinard","brocoli","chou","aubergine","echalote","gingembre","raisin","kiwi","melon","mangue","fruit","legume","radis","celeri","navet","betterave"],
+  "boucherie": ["poulet","boeuf","porc","veau","agneau","viande","steak","hache","saucisse","lardon","dinde","canard","roti","escalope","cote","merguez","chipolata","filet mignon"],
+  "poissonnerie": ["saumon","cabillaud","crevette","poisson","truite","colin","moule","dorade","merlu","lieu","thon frais","pave de saumon"],
+  "frais": ["oeuf","oeufs","houmous","yaourt","creme","lait","beurre","fromage","tofu","jambon","pate feuilletee","pate brisee","pate a pizza","gnocchi","knack","tarama"],
+  "boulangerie": ["pain","baguette","brioche","tortilla","tortillas","wrap","wraps","pain burger","pains burger","croissant"],
+  "surgeles": ["surgele","surgeles","glace","frites","petits pois surgeles"],
+  "boissons": ["eau","jus","soda","biere","vin","cafe","the","sirop","limonade","cola"],
+  "maison": ["papier toilette","essuie-tout","sopalin","lessive","liquide vaisselle","eponge","savon","shampoing","gel douche","dentifrice","sac poubelle","sacs poubelle","mouchoir","deodorant","coton","pastille lave-vaisselle"],
+  "epicerie": ["riz","pates","spaghetti","spaghettis","tagliatelle","penne","semoule","farine","sucre","sel","poivre","huile","vinaigre","conserve","coulis","sauce","curry","epice","epices","bouillon","lait de coco","pois chiche","pois chiches","lentille","lentilles","thon","cereale","cereales","biscuit","chocolat","confiture","miel","moutarde","ketchup","mayonnaise","olive","olives","quinoa","boulgour","levure","maizena","concentre de tomate","puree"]
+};
+const norm = s => String(s || "").toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae").normalize("NFD").replace(/[̀-ͯ]/g, "");
+const echapRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const MOTS_RE = Object.entries(MOTS).flatMap(([rayon, liste]) =>
+  liste.map(m => { const n = norm(m); return { n, rayon, re: new RegExp("(^|[^a-z])" + echapRe(n) + "(s|x)?($|[^a-z])") }; }));
+
+function devinerRayon(nom, categories = []) {
+  const c = (categories || []).join(" ");
+  if (c) {
+    if (/frozen/.test(c)) return "surgeles";
+    if (/beverages|waters|juices|sodas|wines|beers/.test(c)) return "boissons";
+    if (/fresh-vegetables|fresh-fruits/.test(c)) return "fruits-legumes";
+    if (/en:meats|poultry/.test(c)) return "boucherie";
+    if (/en:fishes|seafood/.test(c)) return "poissonnerie";
+    if (/en:breads|viennoiseries/.test(c)) return "boulangerie";
+    if (/en:dairies|en:eggs|yogurts|cheeses|hummus/.test(c)) return "frais";
+  }
+  const n = norm(nom);
+  let meilleur = null;
+  for (const m of MOTS_RE) if (m.re.test(n) && (!meilleur || m.n.length > meilleur.n.length)) meilleur = m;
+  if (meilleur) return meilleur.rayon;
+  return c ? "epicerie" : "autre";
+}
+
+/* ---------- Lactose (d'après Open Food Facts) ---------- */
+const LACT = {
+  lait:    { txt: "Contient du lait",          cls: "b-lait" },
+  traces:  { txt: "Traces de lait possibles",  cls: "b-traces" },
+  sans:    { txt: "Sans lactose",              cls: "b-sans" },
+  ok:      { txt: "Pas de lait détecté",       cls: "b-ok" },
+  inconnu: { txt: "Composition inconnue",      cls: "b-inconnu" },
+};
+function statutLactose(p) {
+  const labels = p.labels_tags || [], allerg = p.allergens_tags || [], traces = p.traces_tags || [];
+  if (labels.some(l => /lactose-free|sans-lactose|no-lactose/.test(l))) return "sans";
+  if (allerg.includes("en:milk")) return "lait";
+  if (traces.includes("en:milk")) return "traces";
+  if ((p.ingredients_text_fr || p.ingredients_text || "").trim()) return "ok";
+  return "inconnu";
+}
+async function chercherProduit(code) {
+  const champs = "code,product_name,product_name_fr,generic_name_fr,brands,quantity,image_front_small_url,allergens_tags,traces_tags,labels_tags,ingredients_text_fr,ingredients_text,nutriscore_grade,categories_tags";
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${champs}`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("Open Food Facts " + r.status);
+  const j = await r.json();
+  return j.status === 1 && j.product ? j.product : null;
+}
+
+/* ---------- Stockage : démo locale ---------- */
+function stockageDemo() {
+  const KA = "courses-demo-articles", KP = "courses-demo-produits", KI = "courses-demo-init";
+  const lire = (k, def) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? def; } catch { return def; } };
+  const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  let articles = lire(KA, []);
+  if (!lire(KI, false)) {
+    const t = Date.now();
+    articles = [
+      { nom: "Lait de coco", qte: "x2", rayon: "epicerie" },
+      { nom: "Riz basmati", qte: "", rayon: "epicerie" },
+      { nom: "Pommes de terre", qte: "2 kg", rayon: "fruits-legumes" },
+      { nom: "Pavés de saumon", qte: "x2", rayon: "poissonnerie" },
+      { nom: "Houmous", qte: "", rayon: "frais" },
+    ].map((a, i) => ({ id: "d" + i, ...a, coche: false, creeLe: t + i, ajoutePar: "Fred" }));
+    ecrire(KI, true);
+  }
+  let produits = lire(KP, {});
+  const abonnes = new Set();
+  const diffuser = () => { ecrire(KA, articles); abonnes.forEach(cb => cb(articles.map(a => ({ ...a })), false)); };
+  const nouvelId = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+  return {
+    auth: {
+      surChangement: cb => { cb({ email: "demo", demo: true }); return () => {}; },
+      connexion: async () => {}, deconnexion: async () => {},
+    },
+    abonner(cb) { abonnes.add(cb); cb(articles.map(a => ({ ...a })), false); return () => abonnes.delete(cb); },
+    async ajouter(d) { articles.push({ id: nouvelId(), ...d }); diffuser(); },
+    async modifier(id, patch) { articles = articles.map(a => a.id === id ? { ...a, ...patch } : a); diffuser(); },
+    async supprimer(id) { articles = articles.filter(a => a.id !== id); diffuser(); },
+    async supprimerPlusieurs(ids) { const s = new Set(ids); articles = articles.filter(a => !s.has(a.id)); diffuser(); },
+    async lireProduit(code) { return produits[code] || null; },
+    async enregistrerProduit(code, d) { produits[code] = { ...(produits[code] || {}), ...d }; ecrire(KP, produits); },
+    reinitialiser() { try { [KA, KP, KI].forEach(k => localStorage.removeItem(k)); } catch {} location.reload(); },
+  };
+}
+
+/* ---------- Stockage : Firebase (partagé) ---------- */
+async function stockageFirebase() {
+  const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
+  const [appMod, authMod, fs] = await Promise.all([
+    import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)
+  ]);
+  const app = appMod.initializeApp(CONFIG.firebase);
+  const auth = authMod.getAuth(app);
+  let db;
+  try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache() }); }
+  catch { db = fs.getFirestore(app); }
+  const colArticles = fs.collection(db, "foyers", CONFIG.foyer, "articles");
+  const colProduits = fs.collection(db, "foyers", CONFIG.foyer, "produits");
+  return {
+    auth: {
+      surChangement: cb => authMod.onAuthStateChanged(auth, cb),
+      connexion: (email, mdp) => authMod.signInWithEmailAndPassword(auth, email, mdp),
+      deconnexion: () => authMod.signOut(auth),
+    },
+    abonner(cb, surErreur) {
+      return fs.onSnapshot(colArticles, { includeMetadataChanges: true },
+        snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() })), snap.metadata.fromCache), surErreur);
+    },
+    ajouter: d => fs.addDoc(colArticles, d),
+    modifier: (id, patch) => fs.updateDoc(fs.doc(colArticles, id), patch),
+    supprimer: id => fs.deleteDoc(fs.doc(colArticles, id)),
+    async supprimerPlusieurs(ids) {
+      const lot = fs.writeBatch(db);
+      ids.forEach(id => lot.delete(fs.doc(colArticles, id)));
+      await lot.commit();
+    },
+    async lireProduit(code) { const s = await fs.getDoc(fs.doc(colProduits, code)); return s.exists() ? s.data() : null; },
+    enregistrerProduit: (code, d) => fs.setDoc(fs.doc(colProduits, code), d, { merge: true }),
+  };
+}
+
+/* ---------- Utilitaires ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const euros = n => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+const majuscule = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+const COCHE_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+
+function analyserSaisie(t) {
+  t = t.trim().replace(/\s+/g, " ");
+  let m = t.match(/^(\d+(?:[.,]\d+)?\s?(?:kg|g|gr|l|cl|ml|x)?)\s+(.+)$/i);
+  if (m) return { nom: majuscule(m[2]), qte: m[1] };
+  m = t.match(/^(.+?)\s+(?:x\s?(\d+)|(\d+(?:[.,]\d+)?\s?(?:kg|g|gr|l|cl|ml)))$/i);
+  if (m) return { nom: majuscule(m[1]), qte: m[2] ? "x" + m[2] : m[3] };
+  return { nom: majuscule(t), qte: "" };
+}
+function lirePrix(v) {
+  const n = parseFloat(String(v || "").replace(",", ".").replace(/[^\d.]/g, ""));
+  return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+}
+
+/* ---------- État ---------- */
+let stockage = null, utilisateur = null, articles = [], desabonner = null;
+const moi = () => utilisateur?.demo ? "Fred" : (CONFIG.membres[utilisateur?.email] || (utilisateur?.email || "").split("@")[0] || "?");
+
+/* ---------- Affichage ---------- */
+function vue(nom) {
+  const connecte = nom === "liste";
+  $("#vue-connexion").hidden = connecte;
+  $("#vue-liste").hidden = !connecte;
+  $("#entete").hidden = !connecte;
+  $("#barre-ajout").hidden = !connecte;
+}
+function etatSync(depuisCache) {
+  const el = $("#sync");
+  el.className = "sync" + (DEMO ? " demo" : depuisCache ? " hors" : "");
+  el.querySelector("span").textContent = DEMO ? "Démo" : depuisCache ? "Hors ligne" : "Synchronisé";
+}
+function ligneArticle(a) {
+  const l = a.lactose && (a.lactose === "lait" || a.lactose === "traces") ? `<span class="badge ${LACT[a.lactose].cls}">${LACT[a.lactose].txt}</span>` : "";
+  const prix = typeof a.prix === "number" ? `<span>${euros(a.prix)}</span>` : "";
+  const qui = a.ajoutePar && a.ajoutePar !== moi() ? `<span>par ${esc(a.ajoutePar)}</span>` : "";
+  const meta = [l, prix, qui].filter(Boolean).join("");
+  return `<li class="art${a.coche ? " coche" : ""}" data-id="${esc(a.id)}">
+    <button class="tick" data-act="cocher" aria-label="${a.coche ? "Décocher" : "Cocher"} ${esc(a.nom)}">${COCHE_SVG}</button>
+    ${a.image ? `<img class="vignette" src="${esc(a.image)}" alt="" loading="lazy">` : ""}
+    <div class="corps" data-act="cocher"><div class="nom">${esc(a.nom)}${a.qte ? `<span class="qte">${esc(a.qte)}</span>` : ""}</div>${meta ? `<div class="meta">${meta}</div>` : ""}</div>
+    <button class="plus" data-act="modifier" aria-label="Modifier ${esc(a.nom)}">⋯</button>
+  </li>`;
+}
+function rendre() {
+  const aFaire = articles.filter(a => !a.coche);
+  const coches = articles.filter(a => a.coche).sort((a, b) => (b.cocheLe || 0) - (a.cocheLe || 0));
+  const total = articles.length;
+  let h = "";
+  if (!total) {
+    h = `<div class="vide"><b>La liste est vide</b>Ajoute un article en bas, ou scanne un produit.</div>`;
+  } else {
+    const pct = Math.round(coches.length / total * 100);
+    h += `<div class="progres"><p><b>${coches.length}</b> sur ${total} dans le caddie</p><div class="barre"><i style="width:${pct}%"></i></div></div>`;
+    for (const r of RAYONS) {
+      const items = aFaire.filter(a => (IDS_RAYONS.has(a.rayon) ? a.rayon : "autre") === r.id).sort((a, b) => (a.creeLe || 0) - (b.creeLe || 0));
+      if (!items.length) continue;
+      h += `<section class="groupe"><h3><span>${r.nom}</span><span>${items.length}</span></h3><ul class="liste">${items.map(ligneArticle).join("")}</ul></section>`;
+    }
+    if (coches.length) {
+      h += `<section class="groupe"><h3><span>Dans le caddie</span><button class="vider" data-act="vider">Retirer les cochés</button></h3><ul class="liste">${coches.map(ligneArticle).join("")}</ul></section>`;
+    }
+    const avecPrix = articles.filter(a => typeof a.prix === "number");
+    if (avecPrix.length) {
+      const somme = avecPrix.reduce((s, a) => s + a.prix, 0);
+      const caddie = avecPrix.filter(a => a.coche).reduce((s, a) => s + a.prix, 0);
+      h += `<p class="total">Dans le caddie : <b>${euros(caddie)}</b> · liste chiffrée : ${euros(somme)}</p>`;
+    }
+  }
+  $("#contenu").innerHTML = h;
+}
+
+/* ---------- Toast ---------- */
+let minuteurToast;
+function toast(msg, action) {
+  const t = $("#toast");
+  t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button>${esc(action.libelle)}</button>` : ""}`;
+  if (action) t.querySelector("button").onclick = () => { t.classList.remove("visible"); action.fn(); };
+  t.classList.add("visible");
+  clearTimeout(minuteurToast);
+  minuteurToast = setTimeout(() => t.classList.remove("visible"), action ? 5000 : 2600);
+}
+const erreurAction = e => { console.error(e); toast("Oups, l'action n'a pas abouti. Vérifie la connexion."); };
+
+/* ---------- Feuille du bas ---------- */
+let surFermeture = null, jetonFeuille = 0;
+function ouvrirFeuille(html, fermeture) {
+  const f = $("#feuille");
+  const dejaOuverte = f.classList.contains("ouverte");
+  if (!dejaOuverte && surFermeture) { const cb = surFermeture; surFermeture = null; cb(); }
+  $("#feuille-contenu").innerHTML = html;
+  surFermeture = fermeture || null;
+  jetonFeuille++;
+  if (!dejaOuverte) { f.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add("ouverte"))); }
+  return jetonFeuille;
+}
+function fermerFeuille() {
+  const f = $("#feuille");
+  f.classList.remove("ouverte");
+  const cb = surFermeture; surFermeture = null; jetonFeuille++;
+  const jeton = jetonFeuille;
+  Promise.resolve(cb && cb()).finally(() => setTimeout(() => {
+    if (jeton === jetonFeuille && !f.classList.contains("ouverte")) { f.hidden = true; $("#feuille-contenu").innerHTML = ""; }
+  }, 260));
+}
+$("#feuille").addEventListener("click", e => { if (e.target.closest("[data-fermer]")) fermerFeuille(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#feuille").hidden) fermerFeuille(); });
+const enteteFeuille = titre => `<div class="titre-f"><h2>${esc(titre)}</h2><button class="croix" data-fermer aria-label="Fermer">✕</button></div>`;
+
+/* ---------- Ajout ---------- */
+$("#form-ajout").addEventListener("submit", async e => {
+  e.preventDefault();
+  const champ = $("#saisie"); const t = champ.value.trim();
+  if (!t) return;
+  const { nom, qte } = analyserSaisie(t);
+  champ.value = "";
+  const existant = articles.find(a => !a.coche && norm(a.nom) === norm(nom));
+  if (existant) { toast(`${existant.nom} est déjà sur la liste`); return; }
+  try { await stockage.ajouter({ nom, qte, rayon: devinerRayon(nom), coche: false, creeLe: Date.now(), ajoutePar: moi() }); }
+  catch (err) { erreurAction(err); }
+});
+
+/* ---------- Clics sur la liste ---------- */
+$("#contenu").addEventListener("click", async e => {
+  const cible = e.target.closest("[data-act]"); if (!cible) return;
+  const act = cible.dataset.act;
+  if (act === "vider") {
+    const coches = articles.filter(a => a.coche);
+    if (!coches.length) return;
+    try {
+      await stockage.supprimerPlusieurs(coches.map(a => a.id));
+      toast(`${coches.length} article${coches.length > 1 ? "s" : ""} retiré${coches.length > 1 ? "s" : ""}`, {
+        libelle: "Annuler", fn: () => coches.forEach(({ id, ...reste }) => stockage.ajouter(reste).catch(erreurAction))
+      });
+    } catch (err) { erreurAction(err); }
+    return;
+  }
+  const li = cible.closest("li[data-id]"); if (!li) return;
+  const a = articles.find(x => x.id === li.dataset.id); if (!a) return;
+  if (act === "cocher") {
+    stockage.modifier(a.id, a.coche ? { coche: false } : { coche: true, cocheLe: Date.now(), cochePar: moi() }).catch(erreurAction);
+  } else if (act === "modifier") ouvrirEdition(a);
+});
+
+/* ---------- Édition ---------- */
+function ouvrirEdition(a) {
+  const options = RAYONS.map(r => `<option value="${r.id}"${(IDS_RAYONS.has(a.rayon) ? a.rayon : "autre") === r.id ? " selected" : ""}>${r.nom}</option>`).join("");
+  const infos = [a.ajoutePar ? `Ajouté par ${esc(a.ajoutePar)}` : "", a.lactose ? esc(LACT[a.lactose]?.txt || "") : "", a.codeBarre ? `Code ${esc(a.codeBarre)}` : ""].filter(Boolean).join(" · ");
+  ouvrirFeuille(`${enteteFeuille("Modifier")}
+    <form id="form-edition">
+      <label class="champ">Article<input name="nom" value="${esc(a.nom)}" required></label>
+      <div class="deux">
+        <label class="champ">Quantité<input name="qte" value="${esc(a.qte || "")}" placeholder="ex. 2 kg"></label>
+        <label class="champ">Prix payé (€)<input name="prix" inputmode="decimal" value="${typeof a.prix === "number" ? String(a.prix).replace(".", ",") : ""}" placeholder="ex. 3,49"></label>
+      </div>
+      <label class="champ">Rayon<select name="rayon">${options}</select></label>
+      ${infos ? `<p class="aide">${infos}</p>` : ""}
+      <div class="actions"><button type="button" class="btn danger" id="btn-supprimer">Supprimer</button><button class="btn primaire">Enregistrer</button></div>
+    </form>`);
+  $("#form-edition").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const nom = majuscule(String(f.get("nom")).trim()); if (!nom) return;
+    const prix = lirePrix(f.get("prix"));
+    fermerFeuille();
+    try {
+      await stockage.modifier(a.id, { nom, qte: String(f.get("qte")).trim(), rayon: String(f.get("rayon")), prix });
+      if (a.codeBarre) await stockage.enregistrerProduit(a.codeBarre, { nom, rayon: String(f.get("rayon")), ...(prix ? { dernierPrix: prix } : {}) });
+    } catch (err) { erreurAction(err); }
+  });
+  $("#btn-supprimer").addEventListener("click", async () => {
+    fermerFeuille();
+    try {
+      await stockage.supprimer(a.id);
+      const { id, ...reste } = a;
+      toast(`${a.nom} supprimé`, { libelle: "Annuler", fn: () => stockage.ajouter(reste).catch(erreurAction) });
+    } catch (err) { erreurAction(err); }
+  });
+}
+
+/* ---------- Scanner ---------- */
+let scanner = null, verrou = false;
+async function arreterScanner() {
+  const s = scanner; scanner = null;
+  if (s) { try { if (s.isScanning) await s.stop(); } catch {} try { s.clear(); } catch {} }
+}
+async function ouvrirScanner() {
+  verrou = false;
+  const jeton = ouvrirFeuille(`${enteteFeuille("Scanner un produit")}
+    <div id="lecteur"></div>
+    <p class="aide" id="scan-msg">Vise le code-barres. Si l'article est sur la liste, il est coché tout seul.</p>
+    <form id="form-code" class="ligne-code"><input id="code-manuel" inputmode="numeric" placeholder="Ou tape le code-barres" autocomplete="off"><button class="btn">Chercher</button></form>`,
+    arreterScanner);
+  $("#form-code").addEventListener("submit", e => {
+    e.preventDefault();
+    const c = $("#code-manuel").value.replace(/\D/g, "");
+    if (c.length >= 8) traiterCode(c); else $("#scan-msg").textContent = "Un code-barres fait 8 ou 13 chiffres.";
+  });
+  if (!window.Html5Qrcode) { $("#scan-msg").textContent = "Le scanner n'a pas pu se charger (connexion ?). Tape le code à la main."; return; }
+  try {
+    const F = window.Html5QrcodeSupportedFormats;
+    const s = new window.Html5Qrcode("lecteur", { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    scanner = s;
+    await s.start({ facingMode: "environment" },
+      { fps: 12, qrbox: (w, h) => ({ width: Math.max(60, Math.floor(Math.min(320, w * 0.86))), height: Math.max(60, Math.floor(Math.min(170, h * 0.55))) }) },
+      code => { if (verrou) return; verrou = true; traiterCode(code); }, () => {});
+    if (jeton !== jetonFeuille) arreterScanner();
+  } catch (err) {
+    console.warn(err);
+    scanner = null;
+    const m = $("#scan-msg");
+    if (m) m.textContent = "Impossible d'ouvrir l'appareil photo. Autorise-le (Réglages › Safari › Appareil photo), ou tape le code à la main.";
+  }
+}
+$("#btn-scan").addEventListener("click", ouvrirScanner);
+
+async function traiterCode(code) {
+  await arreterScanner();
+  const present = articles.find(a => a.codeBarre === code && !a.coche);
+  if (present) {
+    fermerFeuille();
+    stockage.modifier(present.id, { coche: true, cocheLe: Date.now(), cochePar: moi() }).catch(erreurAction);
+    toast(`${present.nom} : dans le caddie ✓`);
+    return;
+  }
+  const jeton = ouvrirFeuille(`${enteteFeuille("Produit")}<div class="chargement">Recherche du produit…</div>`);
+  let p = null, memo = null, horsLigne = false;
+  const memoP = stockage.lireProduit(code).catch(() => null);
+  try { p = await chercherProduit(code); } catch { horsLigne = true; }
+  memo = await memoP;
+  if (jeton !== jetonFeuille) return;
+  afficherProduit(code, p, memo, horsLigne);
+}
+
+function afficherProduit(code, p, memo, horsLigne) {
+  const lact = p ? statutLactose(p) : (memo?.lactose || "inconnu");
+  const nom = majuscule((p && (p.product_name_fr || p.product_name || p.generic_name_fr)) || memo?.nom || "");
+  const marque = (p?.brands || "").split(",")[0].trim() || memo?.marque || "";
+  const image = p?.image_front_small_url || memo?.image || "";
+  const quantite = p?.quantity || "";
+  const ingr = p?.ingredients_text_fr || p?.ingredients_text || "";
+  const ns = (p?.nutriscore_grade || "").toLowerCase();
+  const rayon = memo?.rayon || devinerRayon(nom, p?.categories_tags);
+  const inconnu = !p && !memo;
+  const message = inconnu ? (horsLigne ? "Open Food Facts ne répond pas. Donne un nom au produit pour l'ajouter quand même." : "Produit absent d'Open Food Facts. Donne-lui un nom : il sera reconnu au prochain scan.") : "";
+  ouvrirFeuille(`${enteteFeuille(inconnu ? "Produit inconnu" : "Produit")}
+    <div class="produit">
+      ${image ? `<img src="${esc(image)}" alt="">` : `<div class="ph">?</div>`}
+      <div><h4>${esc(nom || "Sans nom")}</h4><p>${[marque, quantite].filter(Boolean).map(esc).join(" · ") || "Code " + esc(code)}</p>
+      ${/^[a-e]$/.test(ns) ? `<p style="margin-top:6px"><span class="nutri n-${ns}">${ns}</span>Nutri-Score</p>` : ""}</div>
+    </div>
+    <div class="lact ${LACT[lact].cls}">${LACT[lact].txt}</div>
+    ${message ? `<p class="aide">${message}</p>` : ""}
+    ${ingr ? `<details><summary>Ingrédients</summary><p>${esc(ingr)}</p></details>` : ""}
+    <form id="form-produit">
+      <div class="deux">
+        <label class="champ">Nom sur la liste<input name="nom" value="${esc(nom)}" required></label>
+        <label class="champ">Quantité<input name="qte" placeholder="ex. x2"></label>
+      </div>
+      <div class="pile">
+        <button class="btn primaire plein" name="mode" value="liste">Ajouter à la liste</button>
+        <button class="btn plein" name="mode" value="caddie">Ajouter, déjà dans le caddie</button>
+        <button type="button" class="btn plein" id="btn-autre">Scanner un autre produit</button>
+      </div>
+    </form>
+    <p class="source">Données : Open Food Facts${memo?.dernierPrix ? ` · dernier prix payé ${euros(memo.dernierPrix)}` : ""}</p>`);
+  $("#btn-autre").addEventListener("click", ouvrirScanner);
+  $("#form-produit").addEventListener("submit", async e => {
+    e.preventDefault();
+    const mode = e.submitter?.value || "liste";
+    const f = new FormData(e.target);
+    const n = majuscule(String(f.get("nom")).trim()); if (!n) return;
+    const r = memo?.rayon || devinerRayon(n, p?.categories_tags);
+    const article = { nom: n, qte: String(f.get("qte") || "").trim(), rayon: r, coche: mode === "caddie", creeLe: Date.now(), ajoutePar: moi(), codeBarre: code, lactose: lact };
+    if (image) article.image = image;
+    if (mode === "caddie") { article.cocheLe = Date.now(); article.cochePar = moi(); }
+    fermerFeuille();
+    try {
+      await stockage.ajouter(article);
+      await stockage.enregistrerProduit(code, { nom: n, marque, image, lactose: lact, rayon: r });
+      toast(mode === "caddie" ? `${n} : dans le caddie ✓` : `${n} ajouté`);
+    } catch (err) { erreurAction(err); }
+  });
+}
+
+/* ---------- Profil ---------- */
+$("#btn-profil").addEventListener("click", () => {
+  ouvrirFeuille(`${enteteFeuille(DEMO ? "Mode démo" : moi())}
+    <p class="aide">${DEMO ? "Les données restent sur cet appareil. Une fois Firebase configuré, la liste sera partagée en temps réel." : "Connecté avec " + esc(utilisateur?.email || "")}</p>
+    <div class="pile">
+      ${DEMO ? `<button class="btn danger plein" id="btn-reset">Effacer les données de démo</button>` : `<button class="btn plein" id="btn-deco">Se déconnecter</button>`}
+    </div>
+    <p class="source">Infos produits : Open Food Facts (base collaborative). En cas de doute, l'étiquette fait foi.</p>`);
+  $("#btn-reset")?.addEventListener("click", () => stockage.reinitialiser());
+  $("#btn-deco")?.addEventListener("click", () => { fermerFeuille(); stockage.auth.deconnexion(); });
+});
+
+/* ---------- Connexion ---------- */
+$("#form-connexion").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = new FormData(e.target), btn = $("#btn-connexion"), err = $("#erreur-connexion");
+  btn.disabled = true; err.textContent = "";
+  try { await stockage.auth.connexion(String(f.get("email")).trim(), String(f.get("mdp"))); }
+  catch (x) {
+    err.textContent = ({ "auth/invalid-credential": "Email ou mot de passe incorrect.", "auth/wrong-password": "Email ou mot de passe incorrect.", "auth/user-not-found": "Email ou mot de passe incorrect.", "auth/too-many-requests": "Trop d'essais, réessaie dans quelques minutes.", "auth/network-request-failed": "Pas de connexion internet." })[x.code] || "Connexion impossible.";
+  } finally { btn.disabled = false; }
+});
+
+/* ---------- Démarrage ---------- */
+async function demarrer() {
+  try { stockage = DEMO ? stockageDemo() : await stockageFirebase(); }
+  catch (e) {
+    console.error(e);
+    document.body.insertAdjacentHTML("afterbegin", `<div class="bandeau" style="margin:20px">Impossible de charger Firebase. Vérifie la connexion et la configuration, puis recharge.</div>`);
+    return;
+  }
+  $("#bandeau-demo").hidden = !DEMO;
+  stockage.auth.surChangement(u => {
+    utilisateur = u;
+    if (desabonner) { desabonner(); desabonner = null; }
+    if (!u) { articles = []; vue("connexion"); return; }
+    if (!u.demo && !CONFIG.membres[u.email]) { $("#erreur-connexion").textContent = "Ce compte n'a pas accès à la liste."; stockage.auth.deconnexion(); return; }
+    $("#btn-profil").textContent = moi().charAt(0).toUpperCase();
+    vue("liste");
+    desabonner = stockage.abonner((items, depuisCache) => { articles = items; etatSync(depuisCache); rendre(); },
+      err => { console.error(err); toast(err.code === "permission-denied" ? "Accès refusé par la base. Vérifie les règles Firestore." : "Synchronisation interrompue."); });
+  });
+}
+demarrer();
+
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
