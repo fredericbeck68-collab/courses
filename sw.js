@@ -1,6 +1,6 @@
 // Service worker : garde l'appli disponible hors connexion (magasin sans réseau).
 // Pense à changer le numéro de version quand tu modifies index.html.
-const CACHE = "courses-v1";
+const CACHE = "courses-v2";
 const COQUILLE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -28,7 +28,7 @@ self.addEventListener("fetch", e => {
   }
 
   // Bibliothèques (scanner, Firebase) : cache d'abord.
-  if (url.hostname === "unpkg.com" || url.hostname === "www.gstatic.com") {
+  if (url.hostname.endsWith("jsdelivr.net") || url.hostname === "www.gstatic.com") {
     e.respondWith(
       caches.match(e.request).then(r => r || fetch(e.request).then(res => {
         const copie = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copie)); return res;

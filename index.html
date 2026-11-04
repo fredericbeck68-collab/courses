@@ -12,7 +12,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <style>
 :root{
   --fond:#f4f5f1; --carte:#ffffff; --texte:#1b201c; --doux:#68716a; --ligne:#e2e5de;
@@ -119,8 +118,11 @@ label.champ input:focus,label.champ select:focus{border-color:var(--accent)}
 .titre-f{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
 .titre-f h2{margin:0;font-size:20px;letter-spacing:-.01em}
 .croix{width:34px;height:34px;border-radius:50%;border:0;background:var(--ligne);color:var(--doux);font-size:15px}
-#lecteur{border-radius:14px;overflow:hidden;background:#000;min-height:230px}
-#lecteur video{width:100%!important;display:block}
+#lecteur{position:relative;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:4/3}
+#lecteur video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.viseur{position:absolute;left:5%;right:5%;top:25%;bottom:25%;border:2px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.28)}
+.viseur i{position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ff5a4f;box-shadow:0 0 8px #ff5a4f;animation:laser 1.6s ease-in-out infinite}
+@keyframes laser{0%,100%{transform:translateY(-28px)}50%{transform:translateY(28px)}}
 .aide{font-size:13.5px;color:var(--doux);margin:10px 2px;line-height:1.45}
 .ligne-code{display:flex;gap:8px}
 .ligne-code input{flex:1;min-width:0;height:46px;padding:0 12px;border-radius:12px;border:1px solid var(--ligne);background:var(--fond);outline:none}
@@ -555,38 +557,84 @@ function ouvrirEdition(a) {
 }
 
 /* ---------- Scanner ---------- */
-let scanner = null, verrou = false;
+// Détection : BarcodeDetector natif si dispo, sinon ZXing (WebAssembly) — Safari iPhone n'a pas de détecteur natif.
+const FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e"];
+let detecteurP = null, flux = null, minuteurScan = null, verrou = false, sessionScan = 0;
+function obtenirDetecteur() {
+  if (!detecteurP) detecteurP = (async () => {
+    if ("BarcodeDetector" in window) {
+      try { const f = await window.BarcodeDetector.getSupportedFormats(); if (FORMATS.every(x => f.includes(x))) return new window.BarcodeDetector({ formats: FORMATS }); } catch {}
+    }
+    const mod = await import("https://cdn.jsdelivr.net/npm/barcode-detector@3.2.3/dist/es/ponyfill.js");
+    return new mod.BarcodeDetector({ formats: FORMATS });
+  })().catch(e => { detecteurP = null; throw e; });
+  return detecteurP;
+}
 async function arreterScanner() {
-  const s = scanner; scanner = null;
-  if (s) { try { if (s.isScanning) await s.stop(); } catch {} try { s.clear(); } catch {} }
+  sessionScan++;
+  clearTimeout(minuteurScan); minuteurScan = null;
+  if (flux) { flux.getTracks().forEach(t => t.stop()); flux = null; }
 }
 async function ouvrirScanner() {
+  await arreterScanner();
   verrou = false;
-  const jeton = ouvrirFeuille(`${enteteFeuille("Scanner un produit")}
-    <div id="lecteur"></div>
-    <p class="aide" id="scan-msg">Vise le code-barres. Si l'article est sur la liste, il est coché tout seul.</p>
+  const ma = sessionScan;
+  ouvrirFeuille(`${enteteFeuille("Scanner un produit")}
+    <div id="lecteur"><video id="video-scan" playsinline muted autoplay></video><div class="viseur"><i></i></div></div>
+    <p class="aide" id="scan-msg">Ouverture de l'appareil photo…</p>
     <form id="form-code" class="ligne-code"><input id="code-manuel" inputmode="numeric" placeholder="Ou tape le code-barres" autocomplete="off"><button class="btn">Chercher</button></form>`,
     arreterScanner);
+  const msg = t => { const m = $("#scan-msg"); if (m && ma === sessionScan) m.textContent = t; };
   $("#form-code").addEventListener("submit", e => {
     e.preventDefault();
     const c = $("#code-manuel").value.replace(/\D/g, "");
-    if (c.length >= 8) traiterCode(c); else $("#scan-msg").textContent = "Un code-barres fait 8 ou 13 chiffres.";
+    if (c.length >= 8) traiterCode(c); else msg("Un code-barres fait 8 ou 13 chiffres.");
   });
-  if (!window.Html5Qrcode) { $("#scan-msg").textContent = "Le scanner n'a pas pu se charger (connexion ?). Tape le code à la main."; return; }
+  const detP = obtenirDetecteur();
+  detP.catch(() => {});
+  let s;
   try {
-    const F = window.Html5QrcodeSupportedFormats;
-    const s = new window.Html5Qrcode("lecteur", { formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E], verbose: false, experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
-    scanner = s;
-    await s.start({ facingMode: "environment" },
-      { fps: 12, qrbox: (w, h) => ({ width: Math.max(60, Math.floor(Math.min(320, w * 0.86))), height: Math.max(60, Math.floor(Math.min(170, h * 0.55))) }) },
-      code => { if (verrou) return; verrou = true; traiterCode(code); }, () => {});
-    if (jeton !== jetonFeuille) arreterScanner();
+    s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
   } catch (err) {
     console.warn(err);
-    scanner = null;
-    const m = $("#scan-msg");
-    if (m) m.textContent = "Impossible d'ouvrir l'appareil photo. Autorise-le (Réglages › Safari › Appareil photo), ou tape le code à la main.";
+    msg("Impossible d'ouvrir l'appareil photo. Autorise-le (Réglages › Safari › Appareil photo), ou tape le code à la main.");
+    return;
   }
+  if (ma !== sessionScan) { s.getTracks().forEach(t => t.stop()); return; }
+  flux = s;
+  const piste = s.getVideoTracks()[0];
+  try { const cap = piste.getCapabilities?.(); if (cap?.focusMode?.includes("continuous")) await piste.applyConstraints({ advanced: [{ focusMode: "continuous" }] }); } catch {}
+  const video = $("#video-scan");
+  video.srcObject = s;
+  try { await video.play(); } catch {}
+  let det;
+  try { det = await detP; } catch (err) { console.warn(err); msg("Le module de lecture n'a pas pu se charger (connexion ?). Tape le code à la main."); return; }
+  if (ma !== sessionScan) return;
+  msg("Vise le code-barres. Si l'article est sur la liste, il est coché tout seul.");
+  // On analyse la bande centrale de l'image (là où est le viseur) : plus rapide et plus fiable.
+  const toile = document.createElement("canvas");
+  const ctx = toile.getContext("2d", { willReadFrequently: true });
+  const tour = async () => {
+    if (ma !== sessionScan || verrou) return;
+    const vw = video.videoWidth, vh = video.videoHeight;
+    if (vw && vh) {
+      const w = Math.round(vw * 0.9), h = Math.round(vh * 0.5);
+      toile.width = w; toile.height = h;
+      ctx.drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h);
+      try {
+        const res = await det.detect(toile);
+        const bon = res.find(r => /^\d{8,14}$/.test(r.rawValue));
+        if (bon && ma === sessionScan && !verrou) {
+          verrou = true;
+          try { navigator.vibrate?.(60); } catch {}
+          traiterCode(bon.rawValue);
+          return;
+        }
+      } catch (e) { console.warn(e); }
+    }
+    if (ma === sessionScan) minuteurScan = setTimeout(tour, 90);
+  };
+  tour();
 }
 $("#btn-scan").addEventListener("click", ouvrirScanner);
 
