@@ -223,6 +223,7 @@ const CONFIG = {
   }
 };
 const FIREBASE_VERSION = "10.12.2";
+const VERSION_APPLI = "3";
 const DEMO = !CONFIG.firebase.apiKey || CONFIG.firebase.apiKey === "A_REMPLIR";
 
 /* ---------- Rayons et devinette du rayon ---------- */
@@ -610,17 +611,21 @@ async function ouvrirScanner() {
   let det;
   try { det = await detP; } catch (err) { console.warn(err); msg("Le module de lecture n'a pas pu se charger (connexion ?). Tape le code à la main."); return; }
   if (ma !== sessionScan) return;
-  msg("Vise le code-barres. Si l'article est sur la liste, il est coché tout seul.");
-  // On analyse la bande centrale de l'image (là où est le viseur) : plus rapide et plus fiable.
+  msg(`Vise le code-barres, bien à plat et net. Si l'article est sur la liste, il est coché tout seul. (v${VERSION_APPLI})`);
+  // Alterne : bande centrale (là où est le viseur), puis image entière, réduites pour aller vite.
   const toile = document.createElement("canvas");
   const ctx = toile.getContext("2d", { willReadFrequently: true });
+  let n = 0, erreurs = 0;
   const tour = async () => {
     if (ma !== sessionScan || verrou) return;
     const vw = video.videoWidth, vh = video.videoHeight;
     if (vw && vh) {
-      const w = Math.round(vw * 0.9), h = Math.round(vh * 0.5);
-      toile.width = w; toile.height = h;
-      ctx.drawImage(video, (vw - w) / 2, (vh - h) / 2, w, h, 0, 0, w, h);
+      const entiere = n % 2 === 1;
+      const sw = entiere ? vw : Math.round(vw * 0.9), sh = entiere ? vh : Math.round(vh * 0.5);
+      const echelle = Math.min(1, 1280 / Math.max(sw, sh));
+      toile.width = Math.round(sw * echelle); toile.height = Math.round(sh * echelle);
+      ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, toile.width, toile.height);
+      n++;
       try {
         const res = await det.detect(toile);
         const bon = res.find(r => /^\d{8,14}$/.test(r.rawValue));
@@ -630,9 +635,15 @@ async function ouvrirScanner() {
           traiterCode(bon.rawValue);
           return;
         }
-      } catch (e) { console.warn(e); }
+      } catch (e) {
+        console.warn(e);
+        if (++erreurs === 5) msg(`Erreur du lecteur : ${e?.message || e}. Tape le code à la main. (v${VERSION_APPLI})`);
+      }
+      if (n === 60 && !erreurs) msg(`Toujours rien… Rapproche ou éloigne un peu le code (15–25 cm), avec de la lumière. (v${VERSION_APPLI})`);
+    } else if (++n > 50) {
+      msg(`L'image de la caméra n'arrive pas. Ferme et rouvre le scanner. (v${VERSION_APPLI})`);
     }
-    if (ma === sessionScan) minuteurScan = setTimeout(tour, 90);
+    if (ma === sessionScan) minuteurScan = setTimeout(tour, 80);
   };
   tour();
 }
@@ -714,7 +725,7 @@ $("#btn-profil").addEventListener("click", () => {
     <div class="pile">
       ${DEMO ? `<button class="btn danger plein" id="btn-reset">Effacer les données de démo</button>` : `<button class="btn plein" id="btn-deco">Se déconnecter</button>`}
     </div>
-    <p class="source">Infos produits : Open Food Facts (base collaborative). En cas de doute, l'étiquette fait foi.</p>`);
+    <p class="source">Infos produits : Open Food Facts (base collaborative). En cas de doute, l'étiquette fait foi. · version ${VERSION_APPLI}</p>`);
   $("#btn-reset")?.addEventListener("click", () => stockage.reinitialiser());
   $("#btn-deco")?.addEventListener("click", () => { fermerFeuille(); stockage.auth.deconnexion(); });
 });
@@ -752,7 +763,7 @@ async function demarrer() {
 }
 demarrer();
 
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {});
 </script>
 </body>
 </html>
