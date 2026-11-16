@@ -1,6 +1,6 @@
 // Service worker : garde l'appli disponible hors connexion (magasin sans réseau).
 // Pense à changer le numéro de version quand tu modifies index.html.
-const CACHE = "courses-v5";
+const CACHE = "courses-v6";
 const COQUILLE = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {

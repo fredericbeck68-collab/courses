@@ -271,7 +271,7 @@ const CONFIG = {
   }
 };
 const FIREBASE_VERSION = "10.12.2";
-const VERSION_APPLI = "5";
+const VERSION_APPLI = "6";
 const DEMO = !CONFIG.firebase.apiKey || CONFIG.firebase.apiKey === "A_REMPLIR";
 
 /* ---------- Rayons et devinette du rayon ---------- */
@@ -479,6 +479,22 @@ function lirePrix(v) {
   const n = parseFloat(String(v || "").replace(",", ".").replace(/[^\d.]/g, ""));
   return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
 }
+const arrondi = n => Math.round(n * 100) / 100;
+/* Nombre d'unités dans une quantité : « 3 », « x3 », « 3 × 400 g », « 3 packs », « trois » → 3.
+   Un poids ou un volume seul (« 500 g », « 2 kg ») compte pour 1 : le prix vaut pour la ligne. */
+const NOMBRES = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12 };
+function nombreDe(qte) {
+  const q = norm(qte).trim().replace(/×/g, "x");
+  if (!q) return 1;
+  if (/^\d+(?:[.,]\d+)?\s*(?:kg|g|gr|l|cl|ml)\b/.test(q)) return 1;
+  const m = q.match(/^x?\s*(\d+)\b/) || q.match(/^(\d+)\s*x/);
+  const n = m ? parseInt(m[1], 10) : NOMBRES[q.split(/[^a-z]+/)[0]] || 1;
+  return n >= 1 && n <= 99 ? n : 1;
+}
+/* Prix unitaire d'un article (ou d'une ligne d'historique) : enregistré, sinon déduit du prix total. */
+const puDe = a => typeof a.prixUnitaire === "number" ? a.prixUnitaire : typeof a.prix === "number" ? arrondi(a.prix / nombreDe(a.qte)) : null;
+/* Prix et prix unitaire à enregistrer pour une quantité donnée. */
+const prixPour = (pu, qte) => pu ? { prixUnitaire: pu, prix: arrondi(pu * nombreDe(qte)) } : { prixUnitaire: null, prix: null };
 
 /* ---------- État ---------- */
 let stockage = null, utilisateur = null, articles = [], desabonnements = [];
@@ -510,20 +526,23 @@ function reindexerPrix() {
   indexDesPrix = m;
 }
 const historiquePrix = a => (a.codeBarre && indexDesPrix.get("c:" + a.codeBarre)) || indexDesPrix.get("n:" + slugNom(a.nom)) || [];
-const dernierPrix = a => historiquePrix(a)[0]?.prix ?? null;
+/* Dernier prix unitaire connu, et estimation pour la quantité de l'article. */
+const dernierPU = a => { const p = historiquePrix(a)[0]; return p ? puDe(p) : null; };
+const estimation = a => { const pu = dernierPU(a); return pu !== null ? arrondi(pu * nombreDe(a.qte)) : null; };
 function noterPrix(a, prix) {
   return stockage.ajouterPrix({
-    nom: a.nom, nomCle: slugNom(a.nom), codeBarre: a.codeBarre || null, prix, qte: a.qte || "", rayon: IDS_RAYONS.has(a.rayon) ? a.rayon : devinerRayon(a.nom),
+    nom: a.nom, nomCle: slugNom(a.nom), codeBarre: a.codeBarre || null, prix, prixUnitaire: arrondi(prix / nombreDe(a.qte)), qte: a.qte || "", rayon: IDS_RAYONS.has(a.rayon) ? a.rayon : devinerRayon(a.nom),
     magasin: magasinCourant(), date: Date.now(), source: "appli", par: moi(),
   });
 }
 function lignesHistorique(a, max = 5) {
   const h = historiquePrix(a);
   if (!h.length) return "";
-  const min = h.reduce((m, p) => p.prix < m.prix ? p : m, h[0]);
-  const lignes = h.slice(0, max).map(p => `<li><b>${euros(p.prix)}</b> · ${esc(p.magasin || "magasin ?")} · ${dateCourte(p.date)}</li>`).join("");
-  return `<div class="histo"><p>Prix déjà payés${h.length > 1 ? ` · le moins cher : <b>${euros(min.prix)}</b> (${esc(min.magasin || "?")})` : ""}</p><ul>${lignes}</ul></div>`;
+  const min = h.reduce((m, p) => puDe(p) < puDe(m) ? p : m, h[0]);
+  const lignes = h.slice(0, max).map(p => `<li><b>${euros(puDe(p))}</b>${nombreDe(p.qte) > 1 ? " /u" : ""} · ${esc(p.magasin || "magasin ?")} · ${dateCourte(p.date)}</li>`).join("");
+  return `<div class="histo"><p>Prix unitaires déjà payés${h.length > 1 ? ` · le moins cher : <b>${euros(puDe(min))}</b> (${esc(min.magasin || "?")})` : ""}</p><ul>${lignes}</ul></div>`;
 }
+const placeholderPU = a => { const pu = dernierPU(a); return pu !== null ? "dernier : " + String(pu).replace(".", ",") : "ex. 2,49"; };
 
 /* ---------- Affichage ---------- */
 function vue(nom) {
@@ -540,8 +559,9 @@ function etatSync(depuisCache) {
 }
 function ligneArticle(a) {
   const l = a.lactose && (a.lactose === "lait" || a.lactose === "traces") ? `<span class="badge ${LACT[a.lactose].cls}">${LACT[a.lactose].txt}</span>` : "";
-  const connu = typeof a.prix === "number" ? null : dernierPrix(a);
-  const prix = typeof a.prix === "number" ? `<span>${euros(a.prix)}</span>` : connu !== null ? `<span class="estime">≈ ${euros(connu)}</span>` : "";
+  const connu = typeof a.prix === "number" ? null : estimation(a);
+  const n = nombreDe(a.qte);
+  const prix = typeof a.prix === "number" ? `<span>${euros(a.prix)}${n > 1 ? ` (${n} × ${euros(puDe(a))})` : ""}</span>` : connu !== null ? `<span class="estime">≈ ${euros(connu)}</span>` : "";
   const qui = a.ajoutePar && a.ajoutePar !== moi() ? `<span>par ${esc(a.ajoutePar)}</span>` : "";
   const meta = [l, prix, qui].filter(Boolean).join("");
   return `<li class="art${a.coche ? " coche" : ""}" data-id="${esc(a.id)}">
@@ -562,7 +582,7 @@ function rendre() {
     const pct = Math.round(coches.length / total * 100);
     // Estimation : prix saisi, sinon dernier prix connu.
     let estim = 0, chiffres = 0;
-    for (const a of articles) { const p = typeof a.prix === "number" ? a.prix : dernierPrix(a); if (p !== null) { estim += p; chiffres++; } }
+    for (const a of articles) { const p = typeof a.prix === "number" ? a.prix : estimation(a); if (p !== null) { estim += p; chiffres++; } }
     const mag = magasinCourant();
     h += `<div class="progres"><p><b>${coches.length}</b> sur ${total} dans le caddie</p><div class="barre"><i style="width:${pct}%"></i></div>
       <div class="infos-courses"><button class="lien" data-act="reglages">${mag ? esc(mag) : "Choisir le magasin"}</button>${chiffres ? `<span>Estimation ≈ <b>${euros(estim)}</b>${chiffres < total ? ` (${chiffres}/${total} chiffrés)` : ""}</span>` : ""}</div></div>`;
@@ -668,24 +688,32 @@ function ouvrirEdition(a) {
       <label class="champ">Article<input name="nom" value="${esc(a.nom)}" required></label>
       <div class="deux">
         <label class="champ">Quantité<input name="qte" value="${esc(a.qte || "")}" placeholder="ex. 2 kg"></label>
-        <label class="champ">Prix payé (€)<input name="prix" inputmode="decimal" value="${typeof a.prix === "number" ? String(a.prix).replace(".", ",") : ""}" placeholder="ex. 3,49"></label>
+        <label class="champ">Prix unitaire (€)<input name="pu" inputmode="decimal" value="${puDe(a) !== null ? String(puDe(a)).replace(".", ",") : ""}" placeholder="${placeholderPU(a)}"></label>
       </div>
+      <p class="aide" id="total-edition"></p>
       <label class="champ">Rayon<select name="rayon">${options}</select></label>
       ${lignesHistorique(a)}
       ${infos ? `<p class="aide">${infos}</p>` : ""}
       <div class="actions"><button type="button" class="btn danger" id="btn-supprimer">Supprimer</button><button class="btn primaire">Enregistrer</button></div>
     </form>`);
-  $("#form-edition").addEventListener("submit", async e => {
+  // Total recalculé en direct : quantité × prix unitaire.
+  const form = $("#form-edition");
+  const majTotal = () => {
+    const pu = lirePrix(form.pu.value), n = nombreDe(form.qte.value);
+    $("#total-edition").textContent = pu ? `Total : ${n > 1 ? `${n} × ${euros(pu)} = ` : ""}${euros(arrondi(pu * n))}` : "";
+  };
+  form.qte.addEventListener("input", majTotal); form.pu.addEventListener("input", majTotal); majTotal();
+  form.addEventListener("submit", async e => {
     e.preventDefault();
     const f = new FormData(e.target);
     const nom = majuscule(String(f.get("nom")).trim()); if (!nom) return;
-    const prix = lirePrix(f.get("prix"));
     const qte = String(f.get("qte")).trim();
+    const { prix, prixUnitaire } = prixPour(lirePrix(f.get("pu")), qte);
     fermerFeuille();
     try {
-      await stockage.modifier(a.id, { nom, qte, rayon: String(f.get("rayon")), prix });
+      await stockage.modifier(a.id, { nom, qte, rayon: String(f.get("rayon")), prix, prixUnitaire });
       if (prix && prix !== a.prix) await noterPrix({ ...a, nom, qte }, prix);
-      if (a.codeBarre) await stockage.enregistrerProduit(a.codeBarre, { nom, rayon: String(f.get("rayon")), ...(prix ? { dernierPrix: prix } : {}) });
+      if (a.codeBarre) await stockage.enregistrerProduit(a.codeBarre, { nom, rayon: String(f.get("rayon")), ...(prixUnitaire ? { dernierPrix: prixUnitaire } : {}) });
     } catch (err) { erreurAction(err); }
   });
   $("#btn-supprimer").addEventListener("click", async () => {
@@ -827,7 +855,7 @@ function afficherProduit(code, p, memo, horsLigne) {
   const ns = (p?.nutriscore_grade || "").toLowerCase();
   const rayon = memo?.rayon || devinerRayon(nom, p?.categories_tags);
   const inconnu = !p && !memo;
-  const dernierConnu = dernierPrix({ nom, codeBarre: code }) ?? memo?.dernierPrix ?? null;
+  const dernierConnu = dernierPU({ nom, codeBarre: code }) ?? memo?.dernierPrix ?? null;
   // Articles de la liste (non cochés, sans code-barres) qui ressemblent au produit scanné.
   const motsProduit = new Set(norm(`${nom} ${p?.generic_name_fr || ""}`).split(/[^a-z0-9]+/).map(m => m.replace(/[sx]$/, "")));
   const candidats = articles.filter(a => !a.coche && !a.codeBarre).filter(a => {
@@ -849,7 +877,7 @@ function afficherProduit(code, p, memo, horsLigne) {
         <label class="champ">Nom sur la liste<input name="nom" value="${esc(nom)}" required></label>
         <label class="champ">Quantité<input name="qte" value="${esc(quantiteProduit(p, memo))}" placeholder="ex. x2"></label>
       </div>
-      <label class="champ">Prix en rayon (€, facultatif)<input name="prix" inputmode="decimal" placeholder="${dernierConnu !== null ? "dernier : " + String(dernierConnu).replace(".", ",") : "ex. 2,49"}"></label>
+      <label class="champ">Prix unitaire en rayon (€, facultatif)<input name="prix" inputmode="decimal" placeholder="${dernierConnu !== null ? "dernier : " + String(dernierConnu).replace(".", ",") : "ex. 2,49"}"></label>
       ${lignesHistorique({ nom, codeBarre: code }, 3)}
       ${candidats.length ? `<p class="aide">C'est un article de la liste ? Touche-le pour le cocher (avec quantité et prix) :</p><div class="pile">${candidats.map(a => `<button class="btn plein candidat" name="mode" value="cocher:${esc(a.id)}">✓ ${esc(a.nom)}${a.qte ? ` (${esc(a.qte)})` : ""}</button>`).join("")}</div><p class="aide">Sinon :</p>` : ""}
       <div class="pile">
@@ -871,8 +899,8 @@ function afficherProduit(code, p, memo, horsLigne) {
       const auto = quantiteProduit(p, memo), saisie = String(f.get("qte") || "").trim();
       const nb = (a.qte || "").match(/^x?\s*(\d+)\s*x?$/i);
       const qte = saisie && saisie === auto && a.qte ? (nb ? (nb[1] === "1" ? auto : `${nb[1]} × ${auto}`) : a.qte) : (saisie || a.qte || "");
-      const prix = lirePrix(f.get("prix"));
-      const patch = { coche: true, cocheLe: Date.now(), cochePar: moi(), codeBarre: code, lactose: lact, qte, ...(image ? { image } : {}), ...(prix ? { prix } : {}) };
+      const { prix, prixUnitaire } = prixPour(lirePrix(f.get("prix")), qte);
+      const patch = { coche: true, cocheLe: Date.now(), cochePar: moi(), codeBarre: code, lactose: lact, qte, ...(image ? { image } : {}), ...(prix ? { prix, prixUnitaire } : {}) };
       fermerFeuille();
       try {
         await stockage.modifier(a.id, patch);
@@ -885,8 +913,8 @@ function afficherProduit(code, p, memo, horsLigne) {
     const n = majuscule(String(f.get("nom")).trim()); if (!n) return;
     const r = memo?.rayon || devinerRayon(n, p?.categories_tags);
     const article = { nom: n, qte: String(f.get("qte") || "").trim(), rayon: r, coche: mode === "caddie", creeLe: Date.now(), ajoutePar: moi(), codeBarre: code, lactose: lact };
-    const prix = lirePrix(f.get("prix"));
-    if (prix) article.prix = prix;
+    const { prix, prixUnitaire } = prixPour(lirePrix(f.get("prix")), article.qte);
+    if (prix) { article.prix = prix; article.prixUnitaire = prixUnitaire; }
     if (image) article.image = image;
     if (mode === "caddie") { article.cocheLe = Date.now(); article.cochePar = moi(); }
     fermerFeuille();
@@ -905,7 +933,7 @@ function ouvrirHabituels() {
   const liste = habituels.filter(h => h.nom && !presents.has(h.id))
     .sort((a, b) => (b.nb || 0) - (a.nb || 0) || (b.dernier || 0) - (a.dernier || 0));
   const lignes = liste.map(h => {
-    const connu = dernierPrix(h);
+    const connu = estimation(h);
     return `<li class="art" data-hid="${esc(h.id)}">
       <button class="tick ajout-h" data-act="ajouter-h" aria-label="Ajouter ${esc(h.nom)}">+</button>
       <div class="corps" data-act="ajouter-h"><div class="nom">${esc(h.nom)}${h.qte ? `<span class="qte">${esc(h.qte)}</span>` : ""}</div>
@@ -940,10 +968,10 @@ function ouvrirPrix() {
   }
   const produits = [...groupes.values()].map(l => {
     l.sort((a, b) => (b.date || 0) - (a.date || 0));
-    const min = l.reduce((m, p) => p.prix < m.prix ? p : m, l[0]);
+    const min = l.reduce((m, p) => puDe(p) < puDe(m) ? p : m, l[0]);
     return { nom: l[0].nom, dernier: l[0], min, nb: l.length };
   }).sort((a, b) => norm(a.nom).localeCompare(norm(b.nom)));
-  const ligne = g => `<li class="ligne-prix" data-n="${esc(norm(g.nom))}"><div><b>${esc(g.nom)}</b><span>${esc(g.dernier.magasin || "?")} · ${dateCourte(g.dernier.date)}${g.nb > 1 && g.min !== g.dernier ? ` · min ${euros(g.min.prix)} (${esc(g.min.magasin || "?")})` : ""}</span></div><strong>${euros(g.dernier.prix)}</strong></li>`;
+  const ligne = g => `<li class="ligne-prix" data-n="${esc(norm(g.nom))}"><div><b>${esc(g.nom)}</b><span>${esc(g.dernier.magasin || "?")} · ${dateCourte(g.dernier.date)}${g.nb > 1 && g.min !== g.dernier ? ` · min ${euros(puDe(g.min))} (${esc(g.min.magasin || "?")})` : ""}</span></div><strong>${euros(puDe(g.dernier))}</strong></li>`;
   ouvrirFeuille(`${enteteFeuille("Prix connus")}
     ${produits.length ? `<input class="recherche" id="recherche-prix" placeholder="Chercher un produit…" autocomplete="off"><ul class="prix-liste" id="prix-liste">${produits.map(ligne).join("")}</ul>`
       : `<p class="aide">Aucun prix pour l'instant. Saisis un prix via ⋯ sur un article, au moment du scan, ou envoie la photo de ton ticket de caisse à Claude.</p>`}
@@ -1002,7 +1030,9 @@ function depenses() {
     if (typeof p.prix !== "number" || !p.date) continue;
     const k = (p.codeBarre ? "c:" + p.codeBarre : "n:" + (p.nomCle || slugNom(p.nom))) + "|" + new Date(p.date).toDateString();
     const ex = m.get(k);
-    if (!ex || (p.source === "ticket" && ex.source !== "ticket")) m.set(k, p);
+    // Le ticket prime ; à source égale, la saisie la plus récente (ex. quantité corrigée).
+    const ticketP = p.source === "ticket", ticketEx = ex?.source === "ticket";
+    if (!ex || (ticketP && !ticketEx) || (ticketP === ticketEx && (p.date || 0) > (ex.date || 0))) m.set(k, p);
   }
   return [...m.values()].map(p => ({ ...p, rayon: IDS_RAYONS.has(p.rayon) ? p.rayon : devinerRayon(p.nom) }));
 }
@@ -1096,16 +1126,16 @@ async function desactiverNotifications() {
 function demanderPrix(a) {
   ouvrirFeuille(`${enteteFeuille(a.nom)}
     <form id="form-prix-rapide">
-      <label class="champ">Prix payé (€)<input name="prix" inputmode="decimal" autocomplete="off" placeholder="${dernierPrix(a) !== null ? "dernier : " + String(dernierPrix(a)).replace(".", ",") : "ex. 2,49"}"></label>
+      <label class="champ">Prix unitaire (€)${nombreDe(a.qte) > 1 ? ` · × ${nombreDe(a.qte)}` : ""}<input name="prix" inputmode="decimal" autocomplete="off" placeholder="${placeholderPU(a)}"></label>
       <button class="btn primaire plein">Enregistrer</button>
     </form>`);
   setTimeout(() => $("#form-prix-rapide [name=prix]")?.focus(), 280);
   $("#form-prix-rapide").addEventListener("submit", async e => {
     e.preventDefault();
-    const prix = lirePrix(new FormData(e.target).get("prix"));
+    const { prix, prixUnitaire } = prixPour(lirePrix(new FormData(e.target).get("prix")), a.qte);
     if (!prix) return;
     fermerFeuille();
-    try { await stockage.modifier(a.id, { prix }); await noterPrix(a, prix); toast(`${a.nom} : ${euros(prix)}`); }
+    try { await stockage.modifier(a.id, { prix, prixUnitaire }); await noterPrix(a, prix); toast(`${a.nom} : ${euros(prix)}`); }
     catch (err) { erreurAction(err); }
   });
 }
