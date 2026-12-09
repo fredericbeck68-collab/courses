@@ -88,6 +88,14 @@ main{max-width:640px;margin:0 auto;padding:4px 16px calc(env(safe-area-inset-bot
 .ajout form{max-width:640px;margin:0 auto;display:flex;gap:8px}
 .ajout input{flex:1;min-width:0;height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--ligne);background:var(--carte);outline:none}
 .ajout input:focus{border-color:var(--accent)}
+/* Suggestions à la frappe (produits déjà connus) */
+.sugg{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 68px);z-index:7;padding:0 16px}
+.sugg ul{max-width:640px;margin:0 auto;list-style:none;padding:4px;background:var(--carte);border:1px solid var(--ligne);border-radius:14px;box-shadow:var(--ombre)}
+.sugg button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;text-align:left;font-size:16px}
+.sugg button:active{background:var(--accent-doux)}
+.sugg .s-nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sugg .s-nom small{color:var(--doux);font-size:13px;margin-left:6px}
+.sugg .s-rayon{flex:none;font-size:12px;color:var(--doux)}
 .rond{flex:none;width:48px;height:48px;border-radius:14px;border:0;display:grid;place-items:center}
 .rond svg{width:24px;height:24px}
 .r-scan{background:var(--accent);color:#fff}
@@ -240,6 +248,7 @@ details p{line-height:1.45}
     </button>
   </form>
 </div>
+<div class="sugg" id="sugg" hidden></div>
 
 <div class="feuille" id="feuille" hidden>
   <div class="fond-noir" data-fermer></div>
@@ -641,11 +650,67 @@ $("#feuille").addEventListener("click", e => { if (e.target.closest("[data-ferme
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("#feuille").hidden) fermerFeuille(); });
 const enteteFeuille = titre => `<div class="titre-f"><h2>${esc(titre)}</h2><button class="croix" data-fermer aria-label="Fermer">✕</button></div>`;
 
+/* ---------- Suggestions à la frappe ---------- */
+/* Catalogue des produits déjà connus : habituels, historique des prix, articles actuels. */
+function catalogueProduits() {
+  const m = new Map();
+  const noter = (nom, extra, poids) => {
+    if (!nom) return;
+    const id = slugNom(nom), c = m.get(id) || { id, nom, rayon: "", qte: "", codeBarre: "", poids: 0 };
+    if (!m.has(id)) m.set(id, c);
+    if (extra.rayon && !c.rayon) c.rayon = extra.rayon;
+    if (extra.qte && !c.qte) c.qte = extra.qte;
+    if (extra.codeBarre && !c.codeBarre) c.codeBarre = extra.codeBarre;
+    c.poids += poids;
+  };
+  for (const h of habituels) noter(h.nom, { rayon: h.rayon, qte: h.qte, codeBarre: h.codeBarre }, 100 + (h.nb || 1));
+  for (const p of prixListe) noter(p.nom, { rayon: p.rayon, codeBarre: p.codeBarre }, 1);
+  for (const a of articles) noter(a.nom, { rayon: a.rayon, codeBarre: a.codeBarre }, 1);
+  return [...m.values()];
+}
+function chercherSuggestions(texte) {
+  const q = norm(analyserSaisie(texte).nom).trim();
+  if (q.length < 2) return [];
+  const surListe = new Set(articles.filter(a => !a.coche).map(a => slugNom(a.nom)));
+  const res = [];
+  for (const c of catalogueProduits()) {
+    if (surListe.has(c.id)) continue;
+    const n = norm(c.nom);
+    const score = n.startsWith(q) ? 0 : n.split(/[^a-z0-9]+/).some(w => w.startsWith(q)) ? 1 : q.length >= 3 && n.includes(q) ? 2 : -1;
+    if (score < 0 || n === q) continue;
+    res.push({ ...c, score });
+  }
+  return res.sort((a, b) => a.score - b.score || b.poids - a.poids || a.nom.localeCompare(b.nom, "fr")).slice(0, 5);
+}
+let suggestions = [];
+function majSuggestions() {
+  const zone = $("#sugg");
+  suggestions = $("#barre-ajout").hidden ? [] : chercherSuggestions($("#saisie").value);
+  zone.hidden = !suggestions.length;
+  zone.innerHTML = suggestions.length ? `<ul>${suggestions.map((s, i) =>
+    `<li><button type="button" data-i="${i}"><span class="s-nom">${esc(s.nom)}${s.qte ? `<small>${esc(s.qte)}</small>` : ""}</span><span class="s-rayon">${esc(nomRayon(IDS_RAYONS.has(s.rayon) ? s.rayon : devinerRayon(s.nom)))}</span></button></li>`).join("")}</ul>` : "";
+}
+$("#saisie").addEventListener("input", majSuggestions);
+$("#saisie").addEventListener("focus", majSuggestions);
+$("#saisie").addEventListener("blur", () => setTimeout(() => { $("#sugg").hidden = true; }, 200));
+$("#sugg").addEventListener("mousedown", e => e.preventDefault());
+$("#sugg").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-i]"); if (!b) return;
+  const s = suggestions[+b.dataset.i]; if (!s) return;
+  const saisie = analyserSaisie($("#saisie").value);
+  $("#saisie").value = ""; majSuggestions();
+  try {
+    await stockage.ajouter({ nom: s.nom, qte: saisie.qte || s.qte || "", rayon: IDS_RAYONS.has(s.rayon) ? s.rayon : devinerRayon(s.nom),
+      coche: false, creeLe: Date.now(), ajoutePar: moi(), ...(s.codeBarre ? { codeBarre: s.codeBarre } : {}) });
+  } catch (err) { erreurAction(err); }
+});
+
 /* ---------- Ajout ---------- */
 $("#form-ajout").addEventListener("submit", async e => {
   e.preventDefault();
   const champ = $("#saisie"); const t = champ.value.trim();
   if (!t) return;
+  setTimeout(majSuggestions, 0);
   const { nom, qte } = analyserSaisie(t);
   champ.value = "";
   const existant = articles.find(a => !a.coche && norm(a.nom) === norm(nom));
